@@ -104,6 +104,8 @@ const fr = {
     pagePrev: 'Page précédente',
     pageNext: 'Page suivante',
     pageOf: (page: number, total: number) => `Page ${page} sur ${total}`,
+    loadMore: 'Charger plus',
+    loadMoreRemaining: (n: number) => (n > 1 ? `${n} restants` : `${n} restant`),
   },
   skill: {
     back: 'Tous les skills',
@@ -185,6 +187,8 @@ const fr = {
       'Après installation, ouvre le chat de ton agent et tape / suivi du nom (ex. /review-pr).',
     searchPh: 'Rechercher une commande…',
     empty: 'Aucune commande trouvée.',
+    loadMore: 'Charger plus',
+    loadMoreRemaining: (n: number) => (n > 1 ? `${n} restantes` : `${n} restante`),
     slash: 'slash',
     back: 'Toutes les commandes',
     copy: 'Copier le prompt',
@@ -239,6 +243,8 @@ const fr = {
     clear: 'Réinitialiser',
     emptyTitle: 'Aucune collection',
     emptyBody: 'Aucune collection ne correspond à ta recherche ou à tes filtres.',
+    loadMore: 'Charger plus',
+    loadMoreRemaining: (n: number) => (n > 1 ? `${n} restantes` : `${n} restante`),
     subtitle:
       'Packs de skills et slash commands à installer d’un coup — starter techno, sécu, ops.',
     aboutBody:
@@ -419,6 +425,8 @@ const en: typeof fr = {
     pagePrev: 'Previous page',
     pageNext: 'Next page',
     pageOf: (page: number, total: number) => `Page ${page} of ${total}`,
+    loadMore: 'Load more',
+    loadMoreRemaining: (n: number) => `${n} remaining`,
   },
   skill: {
     back: 'All skills',
@@ -500,6 +508,8 @@ const en: typeof fr = {
       'After installing, open your agent chat and type / followed by the name (e.g. /review-pr).',
     searchPh: 'Search a command…',
     empty: 'No command found.',
+    loadMore: 'Load more',
+    loadMoreRemaining: (n: number) => `${n} remaining`,
     slash: 'slash',
     back: 'All commands',
     copy: 'Copy prompt',
@@ -554,6 +564,8 @@ const en: typeof fr = {
     clear: 'Reset',
     emptyTitle: 'No collection',
     emptyBody: 'No collection matches your search or filters.',
+    loadMore: 'Load more',
+    loadMoreRemaining: (n: number) => `${n} remaining`,
     subtitle: 'Packs of skills and slash commands to install in one go — tech starter, security, ops.',
     aboutBody:
       'Arboris collections group skills and slash commands around a clear goal: start a project on a stack (React, Node, FastAPI, Flutter, Kotlin, Swift, Docker, n8n…), harden security, or handle day-two ops. Each pack installs in one shot (CLI or ZIP) into Cursor, Claude, Codex, or Copilot. Browse the playlists below, open a pack for details, then copy or download for your agent. Less friction to align a team on the same prompts and practices. You can also install items one by one from the catalog if you prefer to build your own set. Packs evolve with the catalog — come back when you add an agent or a stack.',

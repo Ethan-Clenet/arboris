@@ -1,7 +1,7 @@
 // Server functions TanStack Start.
 // Le corps des `.handler(...)` est retiré du bundle client par le compilateur ;
-// l'import dynamique de `./catalog.server` (qui charge Prisma) reste donc
-// strictement côté serveur.
+// l'import dynamique de `./catalog.server` (manifest statique, hors Neon) reste
+// donc strictement côté serveur.
 import { createServerFn } from '@tanstack/react-start'
 import type { Catalog, CollectionSummary, HomeCatalog, SkillDetail } from '#/lib/catalog'
 import type { CommandSummary } from '#/lib/command-types'

@@ -14,10 +14,10 @@ function createPrismaClient(): PrismaClient {
   if (!connectionString) {
     throw new Error('[db] DATABASE_URL manquante — impossible d’ouvrir PrismaPg')
   }
-  // Pool pg : timeout de connexion 5 s (défaut Prisma 6), idle 30 s, max 10.
+  // Pool pg serverless : 2 connexions max pour laisser Neon scale-to-zero.
   const adapter = new PrismaPg({
     connectionString,
-    max: 10,
+    max: 2,
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30_000,
   })

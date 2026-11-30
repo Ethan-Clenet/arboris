@@ -1,4 +1,5 @@
 import { isAgentName, type AgentName } from '#/lib/agents'
+import { publicZipCacheHeaders } from '#/lib/http-cache'
 import {
   buildCollectionZip,
   buildCommandZip,
@@ -51,7 +52,7 @@ export async function serveCliZip(
       headers: {
         'content-type': 'application/zip',
         'content-disposition': `attachment; filename="${zip.filename}"`,
-        'cache-control': 'public, max-age=300',
+        ...publicZipCacheHeaders(),
       },
     })
   } catch (err) {

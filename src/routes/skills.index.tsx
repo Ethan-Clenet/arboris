@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import Icon from '#/components/Icon'
 import { Button } from '#/components/Button'
+import { LoadMore } from '#/components/LoadMore'
 import CliCommandBar from '#/components/CliCommandBar'
 import PageShell from '#/components/PageShell'
 import { AgentBadge, AgentCompatList, AgentLogoRow } from '#/components/AgentLogo'
@@ -149,10 +150,18 @@ function SkillsPage() {
   const { t, lang } = useI18n()
   const { copiedKey, copySkill } = useSkillCopy()
   const [qDraft, setQDraft] = useState(search.q ?? '')
+  const [extra, setExtra] = useState<SkillListItem[]>([])
+  const [page, setPage] = useState(data.page)
+  const [loadingMore, setLoadingMore] = useState(false)
 
   useEffect(() => {
     setQDraft(search.q ?? '')
   }, [search.q])
+
+  useEffect(() => {
+    setExtra([])
+    setPage(data.page)
+  }, [data.path, data.page])
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -203,6 +212,21 @@ function SkillsPage() {
     setQDraft('')
     void navigate({ search: {}, replace: true })
   }
+
+  const items = useMemo(() => [...data.skills, ...extra], [data.skills, extra])
+  const remaining = Math.max(0, data.total - items.length)
+  const hasMore = page < data.pageCount
+
+  const loadMore = useCallback(() => {
+    if (loadingMore || page >= data.pageCount) return
+    setLoadingMore(true)
+    void getSkillsListPage({ data: { ...search, page: page + 1 } })
+      .then((next) => {
+        setExtra((prev) => [...prev, ...next.skills])
+        setPage(next.page)
+      })
+      .finally(() => setLoadingMore(false))
+  }, [data.pageCount, loadingMore, page, search])
 
   const resultLabel = `${data.total > 1 ? t.skills.resMany : t.skills.resOne} ${t.skills.resTail(data.totalUnfiltered)}`
   const publisherInstallCount =
@@ -422,7 +446,7 @@ function SkillsPage() {
                   <div className="text-right">{t.skills.copy}</div>
                 </div>
 
-                {data.skills.map((skill) => (
+                {items.map((skill) => (
                   <SkillRow
                     key={skill.id}
                     skill={skill}
@@ -449,42 +473,16 @@ function SkillsPage() {
             )}
           </div>
 
-          {data.pageCount > 1 ? (
-            <nav
-              className="mt-5 flex flex-wrap items-center justify-between gap-3"
-              aria-label={t.skills.pageOf(data.page, data.pageCount)}
-            >
-              <p className="text-[13px] text-[var(--text-2)]">{t.skills.pageOf(data.page, data.pageCount)}</p>
-              <div className="flex items-center gap-2">
-                {data.page > 1 ? (
-                  <Link
-                    to="/skills"
-                    search={{ ...search, page: data.page - 1 > 1 ? data.page - 1 : undefined }}
-                    className="inline-flex h-9 items-center rounded-lg border border-[var(--border)] px-3 text-[13px] font-medium text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
-                  >
-                    {t.skills.pagePrev}
-                  </Link>
-                ) : (
-                  <span className="inline-flex h-9 items-center rounded-lg border border-transparent px-3 text-[13px] text-[var(--text-3)]">
-                    {t.skills.pagePrev}
-                  </span>
-                )}
-                {data.page < data.pageCount ? (
-                  <Link
-                    to="/skills"
-                    search={{ ...search, page: data.page + 1 }}
-                    className="inline-flex h-9 items-center rounded-lg border border-[var(--border)] px-3 text-[13px] font-medium text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
-                  >
-                    {t.skills.pageNext}
-                  </Link>
-                ) : (
-                  <span className="inline-flex h-9 items-center rounded-lg border border-transparent px-3 text-[13px] text-[var(--text-3)]">
-                    {t.skills.pageNext}
-                  </span>
-                )}
-              </div>
-            </nav>
-          ) : null}
+          <LoadMore
+            hasMore={hasMore}
+            remaining={remaining}
+            loading={loadingMore}
+            label={t.skills.loadMore}
+            remainingLabel={t.skills.loadMoreRemaining(remaining)}
+            busyLabel={t.skills.loadingMore}
+            href={hasMore ? skillsListPath({ ...search, page: page + 1 }) : undefined}
+            onLoadMore={loadMore}
+          />
         </section>
       </PageShell>
     </main>

@@ -11,7 +11,29 @@ const config = defineConfig({
   ssr: {
     external: ['@prisma/client', '@prisma/adapter-pg', 'pg', 'prisma'],
   },
-  plugins: [devtools(), tailwindcss(), tanstackStart(), nitro({ preset: 'vercel' }), viteReact()],
+  plugins: [
+    devtools(),
+    tailwindcss(),
+    tanstackStart({
+      pages: [
+        { path: '/' },
+        { path: '/skills' },
+        { path: '/collections' },
+        { path: '/commands' },
+        { path: '/getting-started' },
+        { path: '/mentions-legales' },
+        { path: '/confidentialite' },
+      ],
+      prerender: {
+        enabled: true,
+        crawlLinks: false,
+        autoStaticPathsDiscovery: true,
+        failOnError: false,
+      },
+    }),
+    nitro({ preset: 'vercel' }),
+    viteReact(),
+  ],
 })
 
 export default config

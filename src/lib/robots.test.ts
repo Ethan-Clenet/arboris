@@ -9,4 +9,15 @@ describe('robotsDocument', () => {
     expect(body).not.toContain('sitemap_index.xml')
     expect(body.match(/^Sitemap:/gm)?.length).toBe(1)
   })
+
+  it('autorise Googlebot sur le site et bloque CLI / ids hashés / scrapers', () => {
+    const body = robotsDocument(SITE_URL)
+    expect(body).toContain('User-agent: Googlebot')
+    expect(body).toContain('Allow: /')
+    expect(body).toContain('Disallow: /cli/')
+    expect(body).toContain('Disallow: /skills/*__*')
+    expect(body).toContain('User-agent: GPTBot')
+    expect(body).toContain('User-agent: Bytespider')
+    expect(body).toMatch(/User-agent: GPTBot\nDisallow: \//)
+  })
 })

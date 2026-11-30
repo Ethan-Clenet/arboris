@@ -27,3 +27,8 @@ prisma/*.db-journal
 
 # Client Prisma 7 (généré au postinstall / build)
 src/generated/prisma
+
+# Manifest runtime + SKILL.md CDN (générés au build depuis prisma/skills)
+src/generated/catalog-manifest.json
+public/catalog.json
+public/catalog/

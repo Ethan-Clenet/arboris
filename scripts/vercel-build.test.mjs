@@ -29,28 +29,29 @@ describe('isProductionEnv', () => {
 })
 
 describe('shouldSyncCatalog', () => {
-  it('sync en production ou si SYNC_CATALOG=1', () => {
-    expect(shouldSyncCatalog({ VERCEL_ENV: 'production' })).toBe(true)
+  it('ne sync que si SYNC_CATALOG=1 (jamais à chaque deploy prod)', () => {
+    expect(shouldSyncCatalog({ VERCEL_ENV: 'production' })).toBe(false)
     expect(shouldSyncCatalog({ VERCEL_ENV: 'preview' })).toBe(false)
     expect(shouldSyncCatalog({ VERCEL_ENV: 'preview', SYNC_CATALOG: '1' })).toBe(true)
+    expect(shouldSyncCatalog({ VERCEL_ENV: 'production', SYNC_CATALOG: '1' })).toBe(true)
   })
 })
 
 describe('isDbUnreachable', () => {
-  it('détecte P1001 / quota / réseau', () => {
+  it('détecte P1001 / quota / réseau / 53000', () => {
     expect(isDbUnreachable("Can't reach database server")).toBe(true)
     expect(isDbUnreachable('P1001: timeout')).toBe(true)
+    expect(isDbUnreachable('error: 53000')).toBe(true)
+    expect(isDbUnreachable('exceeded the compute time quota')).toBe(true)
     expect(isDbUnreachable('Database schema is up to date')).toBe(false)
   })
 })
 
 describe('runVercelBuild', () => {
-  it('échoue en production sans DATABASE_URL', () => {
-    const exec = mockExec()
-    expect(() =>
-      runVercelBuild({ env: { VERCEL_ENV: 'production' }, exec }),
-    ).toThrow(VercelBuildError)
-    expect(exec).not.toHaveBeenCalled()
+  it('continue en production sans DATABASE_URL (manifest statique)', () => {
+    const exec = mockExec({ 'npm run build': '' })
+    runVercelBuild({ env: { VERCEL_ENV: 'production' }, exec })
+    expect(exec).toHaveBeenCalledWith('npm run build', expect.objectContaining({ stdio: 'inherit' }))
   })
 
   it('continue en preview sans DATABASE_URL', () => {
@@ -59,17 +60,19 @@ describe('runVercelBuild', () => {
     expect(exec).toHaveBeenCalledWith('npm run build', expect.objectContaining({ stdio: 'inherit' }))
   })
 
-  it('échoue en production si la base est injoignable', () => {
+  it('continue en production si la base est injoignable (quota / 53000)', () => {
     const unreachable = new Error("Can't reach database server")
-    unreachable.stderr = 'P1001'
-    const exec = mockExec({ 'npx --no-install prisma migrate status': unreachable })
-    expect(() =>
-      runVercelBuild({
-        env: { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://x' },
-        exec,
-      }),
-    ).toThrow(/Build production stoppé/)
-    expect(exec.mock.calls.some(([cmd]) => cmd === 'npm run build')).toBe(false)
+    unreachable.stderr = '53000'
+    const exec = mockExec({
+      'npx --no-install prisma migrate status': unreachable,
+      'npm run build': '',
+    })
+    runVercelBuild({
+      env: { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://x' },
+      exec,
+    })
+    expect(exec.mock.calls.some(([cmd]) => cmd === 'npm run build')).toBe(true)
+    expect(exec.mock.calls.some(([cmd]) => String(cmd).includes('sync-catalog'))).toBe(false)
   })
 
   it('continue en preview si la base est injoignable', () => {
@@ -106,9 +109,21 @@ describe('runVercelBuild', () => {
       'npm run build': '',
     })
     runVercelBuild({
-      env: { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://x' },
+      env: { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://x', SYNC_CATALOG: '1' },
       exec,
     })
     expect(exec.mock.calls.some(([cmd]) => cmd === 'npm run build')).toBe(true)
+  })
+
+  it('n’appelle pas sync-catalog en production sans SYNC_CATALOG=1', () => {
+    const exec = mockExec({
+      'npx --no-install prisma migrate status': 'Database schema is up to date',
+      'npm run build': '',
+    })
+    runVercelBuild({
+      env: { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://x' },
+      exec,
+    })
+    expect(exec.mock.calls.some(([cmd]) => String(cmd).includes('sync-catalog'))).toBe(false)
   })
 })

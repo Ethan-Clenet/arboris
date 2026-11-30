@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { loadSkillSeeds } from '../prisma/catalog-from-skills.ts'
 import { STACKS } from '../prisma/catalog-data.ts'
 
+/** Seeds disque partagés avec `generate-catalog-manifest.ts` (JSON runtime, hors Neon). */
+
 type CliManifest = {
   version: 1
   generatedAt: string
