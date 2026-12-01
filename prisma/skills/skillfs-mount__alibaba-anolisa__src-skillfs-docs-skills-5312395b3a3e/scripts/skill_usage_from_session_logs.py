@@ -28,7 +28,7 @@ def load_config_workspaces(config_file: Path) -> dict:
     workspaces = {}
     if config_file.exists():
         try:
-            with open(config_file) as f:
+            with open(config_file, encoding="utf-8") as f:
                 config = json.load(f)
             agents = config.get("agents", {})
             for agent in agents.get("list", []):
@@ -97,8 +97,13 @@ _SHELL_WORD_DELIMITERS = " \t\n\r&|;()<>'\"`"
 _NAVIGATION = (".", "..")
 _GLOB_CHARS = "*?[]{}"
 
-_FALLBACK_SKILL = re.compile(r'skills/([^/\s&|;()<>"\x27`]+)')
-_DIRECT_SKILL = re.compile(r'/skills/([^/\s&|;()<>"\x27`]+)')
+_SKILL_PATH = r'skills/([^/\s&|;()<>"\x27`]+)'
+# A relative path starts a shell word or its assignment/option value
+# (e.g. --file=skills/web/patterns); elsewhere it needs a preceding slash.
+_FALLBACK_SKILL = re.compile(
+    rf"(?:/|(?:^|[{re.escape(_SHELL_WORD_DELIMITERS)}])(?:[\w.-]+=)?)" + _SKILL_PATH
+)
+_DIRECT_SKILL = re.compile("/" + _SKILL_PATH)
 
 
 def _is_named_skill(name: str, known: dict | None) -> bool:
@@ -326,7 +331,7 @@ def analyze_all_sessions(logs_dir: Path) -> dict:
         if not sessions_dir.exists():
             continue
 
-        session_files = list(sessions_dir.glob("*.jsonl"))
+        session_files = [path for path in sessions_dir.glob("*.jsonl") if path.is_file()]
         print(f"Analyzing agent '{agent_id}': {len(session_files)} session files")
 
         for session_file in session_files:
@@ -439,7 +444,7 @@ def main():
             "by_date": {k: dict(v) for k, v in results["by_date"].items()},
             "by_session": results["by_session"],
         }
-        with open(args.output, "w") as f:
+        with open(args.output, "w", encoding="utf-8") as f:
             json.dump(output, f, indent=2, ensure_ascii=False)
         print(f"Report saved to: {args.output}")
 
