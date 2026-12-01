@@ -3,15 +3,13 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 /**
- * Vercel build: Prisma migrate, optional catalogue sync, then `npm run build`.
+ * Vercel build: optional Prisma migrate, optional catalogue sync, then `npm run build`.
  *
- * Migrations:
- * - Production (`VERCEL_ENV === 'production'`): `prisma migrate status` / `deploy`
- *   MUST succeed. Missing `DATABASE_URL`, unreachable Neon, or a failed deploy
- *   fails the build, so we never ship code against an un-migrated schema.
- * - Preview / local: an unreachable database is a warning; the build continues.
+ * Lectures runtime passent par le manifest statique : une base Neon injoignable
+ * (quota 53000, réseau) ne doit plus arrêter le build, y compris en production.
  *
- * Catalogue sync stays best-effort everywhere (warning only, never fails the build).
+ * Sync catalogue : uniquement si `SYNC_CATALOG=1` (veille hebdo), jamais à chaque
+ * deploy. Les gardes prune 500 / 0,7 restent dans `sync-catalog.ts`.
  */
 
 export class VercelBuildError extends Error {
@@ -27,7 +25,7 @@ export function isProductionEnv(env = process.env) {
 
 export function isDbUnreachable(text) {
   return (
-    /P1001|Can't reach database server|exceeded the data transfer quota|ECONNREFUSED|ETIMEDOUT|ENOTFOUND/i.test(
+    /P1001|Can't reach database server|exceeded the data transfer quota|exceeded the compute time quota|remaining compute time|53000|quota exceeded|ECONNREFUSED|ETIMEDOUT|ENOTFOUND/i.test(
       text,
     )
   )
@@ -38,11 +36,7 @@ export function errorText(error) {
 }
 
 export function shouldSyncCatalog(env = process.env) {
-  return (
-    env.SYNC_CATALOG === '1' ||
-    env.VERCEL_ENV === 'production' ||
-    (!env.VERCEL_ENV && env.NODE_ENV !== 'development')
-  )
+  return env.SYNC_CATALOG === '1'
 }
 
 function warn(message, detail) {
@@ -88,12 +82,11 @@ export function runVercelBuild({ env = process.env, exec = execSync } = {}) {
   const migrateUrl = env.DATABASE_URL_UNPOOLED || env.DATABASE_URL
 
   if (!migrateUrl) {
-    if (production) {
-      throw new VercelBuildError(
-        '[vercel-build] DATABASE_URL manquante en production — migrations impossibles, build stoppé.',
-      )
-    }
-    warn('[vercel-build] DATABASE_URL manquante — migrations/sync ignorés.')
+    warn(
+      production
+        ? '[vercel-build] DATABASE_URL manquante — migrations/sync ignorés (lecture via manifest statique).'
+        : '[vercel-build] DATABASE_URL manquante — migrations/sync ignorés.',
+    )
   } else {
     const dbEnv = { ...env, DATABASE_URL: migrateUrl }
     let status = ''
@@ -105,25 +98,22 @@ export function runVercelBuild({ env = process.env, exec = execSync } = {}) {
     }
 
     if (isDbUnreachable(status)) {
-      const msg =
-        '[vercel-build] Base injoignable (réseau / quota Neon) — migrations impossibles.'
-      if (production) {
-        throw new VercelBuildError(`${msg} Build production stoppé.`, status)
-      }
-      warn(`${msg} Preview/local : build continue.`, status)
+      warn(
+        '[vercel-build] Base injoignable (réseau / quota Neon, ex. 53000) — migrations/sync ignorés, build continue (manifest statique).',
+        status,
+      )
     } else {
       try {
         applyMigrations(status, exec, dbEnv)
       } catch (error) {
         const msg = errorText(error)
-        if (production) {
+        if (isDbUnreachable(msg)) {
+          warn('[vercel-build] DB indisponible pendant migrate — build continue.', msg)
+        } else if (production) {
           throw new VercelBuildError(
             '[vercel-build] Échec des migrations en production — build stoppé.',
             msg,
           )
-        }
-        if (isDbUnreachable(msg)) {
-          warn('[vercel-build] DB indisponible pendant migrate — build continue.', msg)
         } else {
           throw error
         }

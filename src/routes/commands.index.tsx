@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import Icon from '#/components/Icon'
+import { LoadMore } from '#/components/LoadMore'
 import PageShell from '#/components/PageShell'
 import { AgentCompatList } from '#/components/AgentLogo'
 import { useI18n } from '#/lib/i18n'
 import { getCommandsIndex } from '#/server/functions'
 import type { CommandSummary } from '#/lib/command-types'
+import { COMMANDS_PAGE_SIZE, sliceForLoadMore } from '#/lib/list-page'
 import { localizedVisibleDescription, seoHead } from '#/lib/seo'
 import { publicHtmlCacheHeaders } from '#/lib/http-cache'
 import LangText from '#/components/LangText'
@@ -31,6 +33,7 @@ function CommandsPage() {
   const { commands } = Route.useLoaderData()
   const { t, lang } = useI18n()
   const [q, setQ] = useState('')
+  const [visibleCount, setVisibleCount] = useState(COMMANDS_PAGE_SIZE)
 
   const rows = useMemo(() => {
     const ql = q.trim().toLowerCase()
@@ -41,6 +44,8 @@ function CommandsPage() {
       return hay.includes(ql)
     })
   }, [commands, q, lang])
+
+  const paged = sliceForLoadMore(rows, visibleCount, COMMANDS_PAGE_SIZE)
 
   return (
     <main id="main-content" className="w-full">
@@ -79,7 +84,10 @@ function CommandsPage() {
               id="commands-search"
               type="search"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value)
+                setVisibleCount(COMMANDS_PAGE_SIZE)
+              }}
               placeholder={t.commands.searchPh}
               className="h-10 w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-[13.5px] text-[var(--text-1)] outline-none focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)]"
             />
@@ -87,13 +95,23 @@ function CommandsPage() {
         </div>
 
         <div className="overflow-hidden rounded-[14px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
-          {rows.map((cmd) => (
+          {paged.visible.map((cmd) => (
             <CommandRow key={cmd.id} command={cmd} />
           ))}
           {rows.length === 0 ? (
             <div className="px-6 py-14 text-center text-[13.5px] text-[var(--text-3)]">{t.commands.empty}</div>
           ) : null}
         </div>
+        <LoadMore
+          hasMore={paged.hasMore}
+          remaining={paged.remaining}
+          loading={false}
+          autoLoad={false}
+          label={t.commands.loadMore}
+          remainingLabel={t.commands.loadMoreRemaining(paged.remaining)}
+          busyLabel={t.commands.loadMore}
+          onLoadMore={() => setVisibleCount(paged.nextCount)}
+        />
       </PageShell>
     </main>
   )

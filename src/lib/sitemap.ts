@@ -21,7 +21,7 @@ export const SITEMAP_CHILDREN = [
 
 export const SITEMAP_XML_HEADERS = {
   'Content-Type': 'application/xml; charset=utf-8',
-  'Cache-Control': 'public, max-age=21600, s-maxage=21600',
+  'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
 } as const
 
 export function xmlEscape(value: string): string {

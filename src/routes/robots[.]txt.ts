@@ -9,7 +9,7 @@ export const Route = createFileRoute('/robots.txt')({
         return new Response(robotsDocument(SITE_URL), {
           headers: {
             'Content-Type': 'text/plain; charset=utf-8',
-            'Cache-Control': 'public, max-age=3600',
+            'Cache-Control': 'public, max-age=86400, s-maxage=86400',
           },
         })
       },

@@ -31,6 +31,8 @@ describe('serveCliZip', () => {
     const skillRes = await serveCliZip('skill', 'gateguard', req('/cli/skill-zip/gateguard?agent=Cursor'))
     expect(skillRes.status).toBe(200)
     expect(skillRes.headers.get('content-type')).toBe('application/zip')
+    expect(skillRes.headers.get('cache-control')).toContain('s-maxage=86400')
+    expect(skillRes.headers.get('cdn-cache-control')).toContain('s-maxage=86400')
 
     vi.mocked(buildCommandZip).mockResolvedValue({
       filename: 'arboris-command-sonar-cursor.zip',

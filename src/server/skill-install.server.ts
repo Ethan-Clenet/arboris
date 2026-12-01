@@ -6,7 +6,8 @@ import { defaultSkillsDir, resolvePackageRoot } from '#/lib/package-root'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { assertInstallToken } from './install-auth.server'
-import { prisma } from './db'
+import { loadSkill } from './catalog.server'
+import { loadSkillMarkdown } from './skill-markdown.server'
 
 function workspaceRoot(): string {
   const root = process.env.ARBORIS_WORKSPACE_ROOT?.trim()
@@ -25,10 +26,7 @@ export async function installSkillForAgent(input: {
 }): Promise<{ path: string }> {
   if (!isAgentName(input.agent)) throw new Error('unknown_agent')
 
-  const skill = await prisma.skill.findUnique({
-    where: { id: input.skillId },
-    select: { score: true, bodyMd: true },
-  })
+  const skill = await loadSkill(input.skillId)
   if (!skill) throw new Error('skill_not_found')
 
   if (needsInstallConfirm(skill.score) && !input.acknowledgeRisk) {
@@ -49,13 +47,12 @@ export async function installSkillForAgent(input: {
     return { path: result.path }
   }
 
-  // Fallback serverless : pas de package disque → écrire bodyMd (avec frontmatter).
-  if (result.error === 'skill_not_found' && skill.bodyMd?.trim()) {
+  const markdown = await loadSkillMarkdown(input.skillId)
+  if (result.error === 'skill_not_found' && markdown) {
     const relativePath = agentSkillPath(input.agent, input.skillId)
     const absolutePath = resolve(root, relativePath)
     await mkdir(dirname(absolutePath), { recursive: true })
-    const content = skill.bodyMd.trim()
-    await writeFile(absolutePath, content.endsWith('\n') ? content : `${content}\n`, 'utf-8')
+    await writeFile(absolutePath, markdown.endsWith('\n') ? markdown : `${markdown}\n`, 'utf-8')
     return { path: relativePath }
   }
 

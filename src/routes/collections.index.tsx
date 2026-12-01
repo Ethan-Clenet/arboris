@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import Icon from '#/components/Icon'
 import { Button } from '#/components/Button'
+import { LoadMore } from '#/components/LoadMore'
 import CollectionTile from '#/components/CollectionTile'
 import PageShell from '#/components/PageShell'
 import {
@@ -13,6 +14,7 @@ import {
   type CollectionThemeKey,
 } from '#/lib/catalog'
 import { useI18n } from '#/lib/i18n'
+import { COLLECTIONS_PAGE_SIZE, sliceForLoadMore } from '#/lib/list-page'
 import { getCollectionsIndex } from '#/server/functions'
 import { seoHead } from '#/lib/seo'
 import { publicHtmlCacheHeaders } from '#/lib/http-cache'
@@ -45,6 +47,7 @@ function CollectionsPage() {
   const [q, setQ] = useState('')
   const [type, setType] = useState<TypeFilter>('all')
   const [theme, setTheme] = useState<ThemeFilter>('all')
+  const [visibleCount, setVisibleCount] = useState(COLLECTIONS_PAGE_SIZE)
 
   const typeCounts = useMemo(() => {
     let pack = 0
@@ -75,11 +78,14 @@ function CollectionsPage() {
     })
   }, [all, q, type, theme, lang])
 
+  const paged = sliceForLoadMore(list, visibleCount, COLLECTIONS_PAGE_SIZE)
   const hasFilters = q.trim().length > 0 || type !== 'all' || theme !== 'all'
+  const resetVisible = () => setVisibleCount(COLLECTIONS_PAGE_SIZE)
   const clearAll = () => {
     setQ('')
     setType('all')
     setTheme('all')
+    resetVisible()
   }
 
   return (
@@ -114,14 +120,20 @@ function CollectionsPage() {
               id="collections-search"
               type="search"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value)
+                resetVisible()
+              }}
               placeholder={t.collections.searchPh}
               className="h-10 w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface)] pl-9 pr-9 text-[13.5px] text-[var(--text-1)] outline-none focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)]"
             />
             {q.length > 0 && (
               <button
                 type="button"
-                onClick={() => setQ('')}
+                onClick={() => {
+                  setQ('')
+                  resetVisible()
+                }}
                 aria-label={t.a11y.clearSearch}
                 className="absolute right-2 top-1/2 grid h-[22px] w-[22px] -translate-y-1/2 cursor-pointer place-items-center text-[var(--text-3)] hover:text-[var(--text-1)]"
               >
@@ -140,21 +152,30 @@ function CollectionsPage() {
                 icon="squares-four"
                 label={t.collections.allTypes}
                 count={typeCounts.all}
-                onClick={() => setType('all')}
+                onClick={() => {
+                  setType('all')
+                  resetVisible()
+                }}
               />
               <FilterButton
                 active={type === 'pack'}
                 icon="package"
                 label={t.collections.pack}
                 count={typeCounts.pack}
-                onClick={() => setType(type === 'pack' ? 'all' : 'pack')}
+                onClick={() => {
+                  setType(type === 'pack' ? 'all' : 'pack')
+                  resetVisible()
+                }}
               />
               <FilterButton
                 active={type === 'featured'}
                 icon="star"
                 label={t.collections.featured}
                 count={typeCounts.featured}
-                onClick={() => setType(type === 'featured' ? 'all' : 'featured')}
+                onClick={() => {
+                  setType(type === 'featured' ? 'all' : 'featured')
+                  resetVisible()
+                }}
               />
             </div>
           </div>
@@ -169,7 +190,10 @@ function CollectionsPage() {
                 icon="circles-four"
                 label={t.collections.theme.all}
                 count={all.length}
-                onClick={() => setTheme('all')}
+                onClick={() => {
+                  setTheme('all')
+                  resetVisible()
+                }}
               />
               {COLLECTION_THEME_ORDER.filter((key) => (themeCounts.get(key) ?? 0) > 0).map((key) => (
                 <FilterButton
@@ -179,7 +203,10 @@ function CollectionsPage() {
                   color={THEME_COLOR[key]}
                   label={t.collections.theme[key]}
                   count={themeCounts.get(key) ?? 0}
-                  onClick={() => setTheme(theme === key ? 'all' : key)}
+                  onClick={() => {
+                    setTheme(theme === key ? 'all' : key)
+                    resetVisible()
+                  }}
                 />
               ))}
             </div>
@@ -207,11 +234,23 @@ function CollectionsPage() {
           </div>
 
           {list.length > 0 ? (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {list.map((col) => (
-                <CollectionCard key={col.id} collection={col} />
-              ))}
-            </div>
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {paged.visible.map((col) => (
+                  <CollectionCard key={col.id} collection={col} />
+                ))}
+              </div>
+              <LoadMore
+                hasMore={paged.hasMore}
+                remaining={paged.remaining}
+                loading={false}
+                autoLoad={false}
+                label={t.collections.loadMore}
+                remainingLabel={t.collections.loadMoreRemaining(paged.remaining)}
+                busyLabel={t.collections.loadMore}
+                onLoadMore={() => setVisibleCount(paged.nextCount)}
+              />
+            </>
           ) : (
             <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-6 py-16 text-center shadow-[var(--shadow-card)]">
               <div className="mx-auto mb-3.5 grid h-12 w-12 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text-3)]">
