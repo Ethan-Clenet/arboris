@@ -1,12 +1,12 @@
 ---
+metadata:
+  origin: PyTorch
 name: osdc-deployment
 description: >
   OSDC deployment workflow, just recipes, base deploy order, module deploy order,
   clusters.yaml configuration, Terraform architecture, smoke tests, justfile conventions.
   Applies to ~/meta/ci-infra/osdc.
   Load when deploying, adding modules, or modifying deploy scripts.
-metadata:
-  origin: PyTorch
 ---
 
 # OSDC Deployment & Operations
@@ -256,6 +256,20 @@ Monitoring deploy order is strict: (1) namespace + DCGM DaemonSet via kustomizat
   ```
   Consumed by `scripts/cluster-config.py` into tofu vars. Without this, no IAM role gets cluster-admin via access entries.
 
+**Base: availability zones** (optional, `base.availability_zones`). Without it the VPC uses the first three AZs the region lists. With it, the VPC uses exactly these zone IDs, in order:
+```yaml
+base:
+  vpc_cidr: "10.12.0.0/16"
+  availability_zones: [use1-az6, use1-az1, use1-az2, use1-az4, use1-az5]   # zone IDs, not names: names differ per account
+```
+- **CIDRs follow from position.** Positions 0–2 get a /18 private subnet (`cidrsubnet(vpc, 2, i)`), the same layout as the default. Positions 3–5 get the /20s left in the fourth /18 (`cidrsubnet(vpc, 4, 10+i)`). Every position gets a /24 public subnet (`cidrsubnet(vpc, 8, 192+i)`). That's at most 6 AZs.
+- **Append only.** Positions index count-based subnets, NAT gateways, EIPs and route tables, and set each AZ's CIDRs. Reordering or removing an entry would replace those resources, so tofu fails the plan if an existing private subnet is no longer at its position (AZ and CIDR). To stop using an AZ, keep its entry.
+- **Moving an existing cluster.** List its current AZs first, in AZ-name order (the order the default used), as zone IDs (`aws ec2 describe-availability-zones`).
+- **First three = EKS AZs.** The EKS cluster and base node group use only the first three private subnets. EKS can't move a node group to new subnets, and cluster subnets must stay in their original AZs. Further AZs get Karpenter nodes only, through the `karpenter.sh/discovery` subnet tag.
+- **Each new AZ costs EIPs.** It adds a NAT gateway with 1 + `nat_secondary_eip_count` EIPs (8 by default). Check the account's EIP quota first.
+- **Validation.** Tofu checks for 2–6 unique zone IDs, each available in the region. `cluster-config.py` rejects an empty or null list.
+- **Deploy with `just deploy <cluster>`.** Base creates the new subnets and the karpenter module tags them `karpenter.sh/discovery`. `just deploy-base` alone leaves them untagged, so Karpenter ignores them until `just deploy-module <cluster> karpenter`. On prod, drain the cluster first, outside US working hours, and undrain after.
+
 **Karpenter:**
 ```yaml
 karpenter:
@@ -326,6 +340,7 @@ different family or a different preference order.
 **Other defaults blocks** (curated — see `clusters.yaml` `defaults:` for the full list and current values):
 
 - `coredns.replicas` — CoreDNS replica count.
+- `vpc_cni.enable_network_policy` — VPC CNI NetworkPolicy enforcement (default `true`, a cluster opts out with `false`; YAML boolean only; `cluster-config.py` rejects anything else). Reverting it alone is not a rollback: follow `docs/operations.md`, "NetworkPolicy enforcement".
 - `nodepools.{gpu_consolidate_after,cpu_consolidate_after,baremetal_consolidate_after,gpu_disruption_budget,cpu_disruption_budget}` — Karpenter NodePool churn knobs.
 - `monitoring.{grafana_cloud_url,grafana_cloud_read_url}` — Grafana Cloud Mimir push/read endpoints.
 - `logging.grafana_cloud_loki_url` — Grafana Cloud Loki push endpoint.
@@ -350,7 +365,7 @@ Key workflows (all callable as reusable workflows via `workflow_call` from the o
 | `osdc-pre-merge.yml` | Lint + test on PR |
 | `osdc-plan-prod.yml` | `just plan <cluster>` (read-only tofu plan; CI-safe). Runs on PRs that change a file its `paths` filter matches: every file `just plan` or its tofu reads, plus `osdc-plan-prod.yml`, `_osdc-plan.yml` and `_osdc-deploy.yml`. When `just plan` or its tofu starts reading a new file, add it there; `scripts/python/test_plan_prod_paths.py` (in `just test`) catches most omissions — its docstring lists what it cannot see, notably files read inside scripts the recipe runs or sources (e.g. `cluster-config.py`). |
 | `osdc-deploy-prod.yml` | Per-cluster prod deploy. Calls `_osdc-deploy.yml` |
-| `_osdc-deploy.yml` | Reusable: `just lint && just test` → `just deploy <cluster>` → `just smoke <cluster>` → `just integration-test <cluster> --skip-drain --skip-smoke --skip-compactor`. Pre-flight checks can be skipped with the `skip_lint_test` input (firefighting only). |
+| `_osdc-deploy.yml` | Reusable: `just lint && just test` → `just deploy <cluster>` → on `-staging-` clusters only, `just resume-runners <cluster>` (with `OSDC_UNTAINT_NODES=no`) then the staging smoke check `modules/arc-runners/tests/smoke/test_runner_limits.py` (every AutoscalingRunnerSet at its configured `maxRunners`; fails if the config pauses every scale set; `just smoke` runs it too) → `just smoke <cluster>` and `just integration-test <cluster> --skip-drain --skip-smoke --skip-compactor` in parallel. Pre-flight checks can be skipped with the `skip_lint_test` input (firefighting only). |
 | `_osdc-plan.yml` | Reusable: `just plan <cluster>` and tee to `plan.txt` |
 | `_osdc-slow-tests.yml` | Reusable: `just load-test`, `just test-compactor`, `just test-janitor`, `just drain-test` |
 | `osdc-capacity-report.yml` | `just simulate-cluster` + `just analyze-utilization`, periodic |

@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   origin: Auth0
   author: Auth0 <support@auth0.com>
-  version: '2.9.1'
+  version: '2.9.2'
   openclaw:
     emoji: "\U0001F510"
     homepage: https://github.com/auth0/agent-skills

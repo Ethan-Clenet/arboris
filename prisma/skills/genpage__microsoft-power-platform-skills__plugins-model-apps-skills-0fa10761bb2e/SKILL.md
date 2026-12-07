@@ -1,4 +1,6 @@
 ---
+metadata:
+  origin: Microsoft
 name: genpage
 version: 2.3.1
 description: Creates, updates, and deploys Power Apps generative pages for model-driven apps using React v17, TypeScript, and Fluent UI V9. Orchestrates specialist agents for planning, entity creation, and code generation. Use it when user asks to build, retrieve, or update a page in an existing Microsoft Power Apps model-driven app. Use it when user mentions "generative page", "page in a model-driven", or "genux". Do not use it for a generic or standalone React or web app, website, or dashboard (including a Power Apps code app), for Power Pages, canvas apps, or Power Automate, or when the user rules out Power Platform, Dataverse, or model-driven apps (for example "no Power Platform"). A generative page only runs inside a model-driven app, and this skill cannot scaffold a standalone project. This skill stands alone and does not require /app-builder — but if the user wants a whole app built (tables, forms, views, sitemap) rather than pages for an app that already exists, use /app-builder instead.
@@ -7,8 +9,6 @@ argument-hint: "<page description> | edit"
 user-invocable: true
 model: sonnet
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch, Task, AskUserQuestion, EnterPlanMode, ExitPlanMode, TaskCreate, TaskUpdate, TaskList, read, edit, execute, search, web, agent, todo
-metadata:
-  origin: Microsoft
 ---
 
 > **Plugin check**: Run `node "${PLUGIN_ROOT}/scripts/check-version.js"` — if it outputs a message, show it to the user before proceeding.
@@ -121,7 +121,7 @@ Write `package.json` and `genpage.d.ts` into the working directory so the
 developer can `npm install` and get IntelliSense, type-checking, and "go to
 definition" in their editor. Versions come from
 `references/supported-dependencies.md` (single source of truth:
-`scripts/lib/supported-dependencies.js`).
+`engine/features/pages/supported-dependencies.js`).
 
 ```bash
 node "${PLUGIN_ROOT}/scripts/generate-page-manifest.js" '<working-dir>' '<kebab-slug>'
@@ -758,7 +758,7 @@ Only when the plan has a `## Dataverse Operations` section holding the built-in 
 — an add or replace of this run — re-probe its own gate:
 
 ```powershell
-node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js" dataverse-operations
+node "${PLUGIN_ROOT}/scripts/feature-flags.js" dataverse-operations
 ```
 
 **If it prints `disabled`:** halt before page generation. Write no replacement `actions.json`,
@@ -791,7 +791,7 @@ gate was off).
 **Re-probe the feature gate here — do not rely on the plan content alone.**
 
 ```powershell
-node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js" custom-telemetry
+node "${PLUGIN_ROOT}/scripts/feature-flags.js" custom-telemetry
 ```
 
 This phase has no bindings and no artifacts; it only decides whether page-builder is
@@ -1165,6 +1165,13 @@ if it was given): that publishes the page and places it, without the check of th
 update makes — for that page only — and a page that already holds the content is published, not written again.
 Never create the page a second time.
 
+**A name the app already has.** A create with `--add-to-sitemap` is refused, nothing written, with
+`"code": "page-name-taken"` when the app's navigation already has a page with that title; `existingPageId` is
+that page. Do what the message says: to change that page, switch to the edit flow for it; for a second page,
+ask the user for another name and rewrite `page-name.txt`. `"code": "page-names-unreadable"` means that check
+could not read the app's navigation or the environment's base language: nothing was written. Run the same command
+again; never drop `--add-to-sitemap` to get past it.
+
 Applies in Phase 6 updates, Phase 6.5 PAGEREF re-uploads, Phase 7.5 fix
 re-deploys, and the entire edit flow.
 
@@ -1315,8 +1322,9 @@ Log the marker, the check result (`code`, `lines`, `deployedCopy`) and that `Cho
   --page-id '<page-id>' --file '<working-dir>/<file>.tsx' --output-file '<working-dir>/<file>.refresh.tsx'`. It writes nothing
   to the environment; it adds one comment line so the SDK compiles the page again. Show the user the one-line `diff`, get
   approval, then run the shared-page check from Edit Phase 6 (`edit-flow.md`) and upload the proposed file as an
-  ordinary update (above) only as that check allows. Never refresh pages in bulk: nothing proves which
-  compiler built a page. `COMPILER_REFRESH_MARKER_UNPROVEN` means the source already has the line — make a reviewed source change
+  ordinary update (above) only as that check allows: copy it over `<file>.tsx` and pass that file as `--code-file` —
+  the base marker sits beside `<file>.tsx`, so `<file>.refresh.tsx` itself is refused (`no-base`). Never refresh pages in
+  bulk: nothing proves which compiler built a page. `COMPILER_REFRESH_MARKER_UNPROVEN` means the source already has the line — make a reviewed source change
   instead; `COMPILER_REFRESH_BASE_MISMATCH` means download the page and review again.
 
 #### A new app: the first page, then the app, then the rest
@@ -1395,11 +1403,15 @@ target solution so they travel cross-environment. (The pages already joined the 
 `## Environment` `Solution` in Phase 6; this packages them, with the app and the connection
 references, into the solution `## Solution Packaging` names, which may be another one.)
 
-1. Ensure the solution exists — create it only if it doesn't already exist:
+1. Ensure the solution exists. The solution the pages joined in Phase 6 exists: skip this step for it.
+   For any other, create it:
    `node "${PLUGIN_ROOT}/scripts/provision-solution.js" '<envUrl>' '<solutionUniqueName>' '<Friendly Name>' [--publisher '<uniqueName>']`
    It prints `{ "ok": true, "solutionId": …, "uniqueName": …, "publisherPrefix": … }`;
    `uniqueName` must start with a letter and contain only letters, digits, and
    underscores. Without `--publisher` it resolves the environment's default publisher.
+   The script does not look for the solution first: when it already exists, the create exits 1 with
+   an HTTP 400 that says the name `is already being used`. Nothing was changed — go on to step 2.
+   Any other failure is a stop.
 2. Add the app + GenPage(s) + connection references (pass the page-id(s) returned
    by Phase 6 as `--page-ids` — the GenPage is added explicitly, it does NOT travel
    with the app on its own):

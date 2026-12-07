@@ -1,4 +1,6 @@
 ---
+metadata:
+  origin: TanStack
 name: devtools-framework-adapters
 description: >
   Use devtools-utils factory functions to create per-framework plugin adapters.
@@ -17,8 +19,6 @@ sources:
   - 'TanStack/devtools:packages/devtools-utils/src/vue/plugin.ts'
   - 'TanStack/devtools:packages/devtools-utils/src/solid/plugin.tsx'
   - 'TanStack/devtools:packages/devtools-utils/src/preact/plugin.tsx'
-metadata:
-  origin: TanStack
 ---
 
 Use `@tanstack/devtools-utils` factory functions to create per-framework devtools plugin adapters. Each framework has a subpath export (`/react`, `/vue`, `/solid`, `/preact`) with two factories:
@@ -73,10 +73,10 @@ interface DevtoolsPanelProps {
 Import from the framework subpath:
 
 ```ts
-import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/react'
-import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/vue'
-import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/solid'
 import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/preact'
+import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/react'
+import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/solid'
+import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/vue'
 ```
 
 ## Primary Example (React)

@@ -1,8 +1,8 @@
 ---
-name: xquic-safe-push
-description: Safely stage, commit, and push XQUIC changes after scoped Git checks. Use when asked to stage, commit, push, publish a branch to a fork, or verify that only intended files will be sent to a remote.
 metadata:
   origin: Alibaba
+name: xquic-safe-push
+description: Safely stage, commit, and push XQUIC changes after scoped Git checks. Use when asked to stage, commit, push, publish a branch to a fork, or verify that only intended files will be sent to a remote.
 ---
 
 # XQUIC Safe Push
@@ -36,8 +36,7 @@ Use PR-specific skills only when those tasks are explicitly in scope.
 ## Commit
 
 - Commit only the intended staged files.
-- Follow `CONTRIBUTING.md`: commit headers use `[<type>]: <subject>` with
-  `+`, `-`, `=`, or `~`.
+- Before committing, read the [commit format](../../development/README.md#commit-messages).
 - Use one concern per commit and keep debug/log-only commits out of the final
   branch history.
 - After commit, verify the new commit with `git log --oneline --decorate --max-count=3`.
@@ -51,10 +50,10 @@ Before pushing, show:
 - commits that will be pushed
 - local uncommitted files that will remain local
 
-Push when the requester explicitly asks to push or create a pull request. Also
-push when the development pipeline reaches its default publication stage and
-the requester has not asked to stop before publication. A missing, ambiguous,
-or apparently unwritable target still requires confirmation.
+Push when the requester explicitly asks to push or create a pull request, or
+when the [publication workflow](../../development/delivery.md#publication-workflow)
+applies. A missing, ambiguous, or apparently unwritable target still requires
+confirmation.
 
 Push to the resolved target without embedding repository ownership in the
 skill:

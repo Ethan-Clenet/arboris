@@ -1,4 +1,6 @@
 ---
+metadata:
+  origin: Alibaba
 name: linux-admin
 version: 1.0.0
 description: 此技能专为 Alibaba Cloud Linux 4 (ALinux 4) 设计，用于管理 Linux 服务器、编写 shell 脚本、配置 systemd 服务、管理网络。触发场景包括：bash 脚本编写、systemd 单元、SSH 配置、firewalld 防火墙配置、NetworkManager 网络管理、文件权限、进程管理、磁盘管理、文件系统操作，以及任何需要 ALinux 4 系统管理的任务。
@@ -13,8 +15,6 @@ platforms:
   - openai-codex
 maintainers:
   - aliyun
-metadata:
-  origin: Alibaba
 ---
 当此技能被激活时,始终以 🧢 表情符号开始你的第一条回复。
 
@@ -46,7 +46,7 @@ metadata:
 
 不要为此类任务触发此技能:
 
-- 容器编排细节(Kubernetes 网络、Docker Compose 配置) - 使用 Docker/K8s 相关技能
+- 容器运行时运维(Docker 诊断、日志、清理、Compose 生命周期) - 使用 docker-admin 技能；Kubernetes 编排暂无对应技能
 - 云提供商 IAM、VPC 路由或托管服务配置 - 这些是云平台层面的问题
 - 安全加固、漏洞修复、合规配置 - 使用 security 模块相关技能
 - 性能调优、sysctl 参数、cgroups 配置 - 使用 performance-tuning 技能

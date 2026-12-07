@@ -1,8 +1,8 @@
 ---
-name: agentic-workflows
-description: Route gh-aw design, creation, diagnosis, patching, active debugging, upgrades, and local SDLC issue requests to the right strategies.
 metadata:
   origin: .NET
+name: agentic-workflows
+description: Route gh-aw design, creation, diagnosis, patching, active debugging, upgrades, and local SDLC issue requests to the right strategies.
 ---
 
 # Agentic Workflows Router
@@ -98,6 +98,7 @@ If GitHub API, `gh api`, or GitHub MCP downloads return HTTP 403 (including a to
 - `.github/aw/otel.md`
 - `.github/aw/patterns.md`
 - `.github/aw/playwright.md`
+- `.github/aw/pr-finisher.md`
 - `.github/aw/pr-reviewer.md`
 - `.github/aw/release-workflow.md`
 - `.github/aw/repo-factory.md`

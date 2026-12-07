@@ -1,4 +1,6 @@
 ---
+metadata:
+  origin: vinta
 name: refactor-memory
 description: Use when refactoring Claude Code or Codex memories to remove stale or derivable entries, resolve contradictions, promote standing instructions, or reorganize recall. Not for standalone CLAUDE.md, AGENTS.md, or rules cleanup
 argument-hint: "[scope | path/to/memory/dir]"
@@ -10,8 +12,7 @@ allowed-tools:
   - Edit(~/.claude/projects/*/memory/**)
   - Edit(~/.codex/memories/**)
   - Edit(~/.codex/AGENTS.md)
-metadata:
-  origin: vinta
+  - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check_index.py *)
 ---
 
 # Overview
