@@ -49,6 +49,8 @@ type LockEntry = {
   source: string
   sourceType?: string
   skillPath: string
+  /** SHA HEAD du dépôt source au dernier sync (veille hebdo). */
+  commit?: string
   computedHash?: string
 }
 

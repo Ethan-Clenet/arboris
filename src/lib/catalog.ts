@@ -145,6 +145,7 @@ const COLLECTION_THEME_BY_ID: Record<string, CollectionThemeKey> = {
   'huggingface-starter': 'data',
   'command-starter': 'ops',
   'ops-day-two': 'ops',
+  'economie-de-tokens': 'ops',
   'docker-ops-starter': 'ops',
   'yunt-docker': 'ops',
   'n8n-starter': 'ops',

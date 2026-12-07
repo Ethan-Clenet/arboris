@@ -126,6 +126,20 @@
       "sourceType": "github",
       "skillPath": "skills/security-audit/SKILL.md",
       "computedHash": "b3555ac2be54a93c4732491855d9f5fb6a9901a0ba58048a84439333a4fd64a9"
+    },
+    "ponytail": {
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "computedHash": "91f8be71b563ab5feed247d2d2671ce3170e4735be57e80eecd47d42435268f5"
+    },
+    "caveman": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "skillPath": "skills/caveman/SKILL.md",
+      "commit": "c1b12c1771c2314a7f2ea0ec7d503f50e323f6c4",
+      "computedHash": "c907219c4521fc6691fd1fff48e4ba64b745d12e76a9b6e647a78c929e3b9414"
     }
   }
 }

@@ -232,6 +232,7 @@ describe('collectionTheme', () => {
     expect(collectionTheme({ id: 'node-api-starter' })).toBe('backend')
     expect(collectionTheme({ id: 'prisma-postgres-starter' })).toBe('data')
     expect(collectionTheme({ id: 'docker-ops-starter' })).toBe('ops')
+    expect(collectionTheme({ id: 'economie-de-tokens' })).toBe('ops')
     expect(collectionTheme({ id: 'ship-safely' })).toBe('security')
   })
 

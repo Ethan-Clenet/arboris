@@ -127,7 +127,17 @@ function patchOrigin(skillMd, publisher) {
 
 function publisherForSource(source) {
   if (String(source).startsWith('cloudflare/')) return 'Cloudflare'
+  if (source === 'DietrichGebert/ponytail') return 'DietrichGebert'
+  if (source === 'JuliusBrussee/caveman') return 'JuliusBrussee'
   return null
+}
+
+function readHeadSha(workdir) {
+  return execFileSync('git', ['rev-parse', 'HEAD'], {
+    cwd: workdir,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim()
 }
 
 function applyPublisherOrigin(destDir, publisher) {
@@ -146,6 +156,7 @@ async function syncOne(id, entry, scratch, dryRun) {
   const skillRelDir = skillDirFromPath(entry.skillPath)
   const repoDir = join(scratch, entry.source.replace('/', '__'))
   const srcDir = join(repoDir, skillRelDir)
+  let commit = typeof entry.commit === 'string' && /^[a-f0-9]{40}$/i.test(entry.commit) ? entry.commit : undefined
 
   console.log(`→ ${id} (${entry.source}/${skillRelDir})`)
   if (!dryRun) {
@@ -153,6 +164,7 @@ async function syncOne(id, entry, scratch, dryRun) {
     if (!existsSync(join(srcDir, 'SKILL.md'))) {
       throw new Error(`SKILL.md introuvable: ${srcDir}`)
     }
+    commit = readHeadSha(repoDir)
     copySkillTree(srcDir, join(AGENTS_DIR, id))
     copySkillTree(srcDir, join(PRISMA_DIR, id))
     const publisher = publisherForSource(entry.source)
@@ -165,7 +177,7 @@ async function syncOne(id, entry, scratch, dryRun) {
     throw new Error(`Skill local introuvable pour hash: ${hashSource}`)
   }
   const computedHash = await hashSkillDir(hashSource)
-  return computedHash
+  return { computedHash, commit }
 }
 
 async function main() {
@@ -187,11 +199,16 @@ async function main() {
 
   try {
     for (const [id, entry] of selected) {
+      const { computedHash, commit } = await syncOne(id, entry, scratch, dryRun)
       updated.skills[id] = {
-        ...entry,
-        computedHash: await syncOne(id, entry, scratch, dryRun),
+        source: entry.source,
+        sourceType: entry.sourceType,
+        skillPath: entry.skillPath,
+        ...(commit ? { commit } : {}),
+        computedHash,
       }
-      console.log(`  ✓ ${id} → ${updated.skills[id].computedHash.slice(0, 12)}…`)
+      const pin = commit ? ` @ ${commit.slice(0, 12)}` : ''
+      console.log(`  ✓ ${id}${pin} → ${computedHash.slice(0, 12)}…`)
     }
   } finally {
     rmSync(scratch, { recursive: true, force: true })
