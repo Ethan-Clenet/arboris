@@ -1,8 +1,8 @@
 ---
-name: classify-issue-complexity
-description: Classify XQUIC GitHub issues with an evidence-backed L1-L4 resolution-complexity label while keeping validity, priority, severity, and disposition separate and skipping uniquely labeled issues unless the user explicitly forces a recheck. Use when triaging one issue or a batch of issues, creating an issue-complexity backlog, or applying or correcting L1-L4 GitHub labels.
 metadata:
   origin: Alibaba
+name: classify-issue-complexity
+description: Classify XQUIC GitHub issues with an evidence-backed L1-L4 resolution-complexity label while keeping validity, priority, severity, and disposition separate and skipping uniquely labeled issues unless the user explicitly forces a recheck. Use when triaging one issue or a batch of issues, creating an issue-complexity backlog, or applying or correcting L1-L4 GitHub labels.
 ---
 
 # Classify XQUIC Issue Complexity
@@ -26,7 +26,7 @@ that a report is valid or as a proxy for priority or severity.
 
 ## Gate repeated classification
 
-1. Read `harness/spec/issue-complexity/spec.md` in full.
+1. Read `harness/config/issue-triage.md` in full.
 2. Resolve the repository and issue, then fetch its current labels before
    refreshing `main`, reading source, or investigating protocol behavior.
 3. Select the labels whose names are exactly `L1`, `L2`, `L3`, or `L4`.
@@ -47,7 +47,7 @@ that a report is valid or as a proxy for priority or severity.
 2. Refresh the intended base and record the full `origin/main` commit SHA.
    Classify current behavior, not a stale release or issue-provided line number.
 3. Use `harness/spec/architecture.md` and
-   `harness/spec/harness-manifest.yml` to identify affected modules, public
+   `harness/routing.yml` to identify affected modules, public
    APIs, feature gates, tests, and validation boundaries.
 4. Read current source, callers, tests, and the closest module documentation.
 5. For protocol claims, read the exact RFC Editor section or exact active
@@ -80,7 +80,7 @@ when no defect exists.
 
 ## Choose the level
 
-Apply every scenario in `harness/spec/issue-complexity/spec.md`. Evaluate:
+Apply every scenario in `harness/config/issue-triage.md`. Evaluate:
 
 - resolution type and whether production behavior changes;
 - affected modules, layers, public APIs, and TLS backends;

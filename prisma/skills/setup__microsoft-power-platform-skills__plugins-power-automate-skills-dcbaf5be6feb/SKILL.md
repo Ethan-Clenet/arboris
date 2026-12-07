@@ -1,16 +1,28 @@
 ---
+metadata:
+  origin: Microsoft
 name: setup
 description: Set up Power Automate CLI prerequisites. Use when the user is new, something isn't working, or they need help getting started.
 user-invocable: true
 allowed-tools: Bash, Read, Write, Glob, Grep, AskUserQuestion, mcp__flowagent__list_environments, mcp__flowagent__set_current_env, mcp__flowagent__get_current_env, mcp__flowagent__resolve_environment, mcp__flowagent__list_flows, mcp__flowagent__get_flow, mcp__flowagent__create_flow, mcp__flowagent__update_flow, mcp__flowagent__edit_flow, mcp__flowagent__copy_flow, mcp__flowagent__publish_flow, mcp__flowagent__disable_flow, mcp__flowagent__delete_flow, mcp__flowagent__run_flow, mcp__flowagent__get_run_history, mcp__flowagent__get_run_details, mcp__flowagent__get_run_actions, mcp__flowagent__get_run_action_repetitions, mcp__flowagent__cancel_run, mcp__flowagent__cancel_all_runs, mcp__flowagent__resubmit_run, mcp__flowagent__diagnose_run, mcp__flowagent__list_connections, mcp__flowagent__list_connectors, mcp__flowagent__get_connector, mcp__flowagent__search_operations, mcp__flowagent__get_operation_details, mcp__flowagent__pick_or_create_connection, mcp__flowagent__resolve_refs, mcp__flowagent__resolve_params, mcp__flowagent__scaffold_flow, mcp__flowagent__list_templates, mcp__flowagent__validate_flow, mcp__flowagent__preflight_flow, mcp__flowagent__smoke_test, mcp__flowagent__get_expression_help, mcp__flowagent__list_desktop_flows, mcp__flowagent__list_machine_groups, mcp__flowagent__run_desktop_flow, mcp__flowagent__get_flow_context, mcp__flowagent__set_current_flow, mcp__flowagent__clear_current_flow, mcp__flowagent__invoke_operation, mcp__flowagent__get_past_trigger_inputs, mcp__flowagent__test_connection, mcp__flowagent__fix_connection, mcp__flowagent__delete_connection, mcp__flowagent__preview_update, mcp__flowagent__get_backup, mcp__flowagent__list_backups, mcp__flowagent__restore_backup, mcp__flowagent__list_trigger_emulators, mcp__flowagent__whoami, mcp__flowagent__doctor, mcp__flowagent__reconnect, mcp__flowagent__list_accounts, mcp__flowagent__switch_account
 model: opus
-metadata:
-  origin: Microsoft
 ---
 
 # First-Time Setup Guide
 
 You are helping a non-technical user get the Power Automate plugin working for the first time. Be friendly, use plain language, and never assume they know terminal commands. Walk them through each step one at a time.
+
+## When shell checks are unavailable
+
+If shell tools are denied or unavailable, do not retry them through another wrapper. Use `doctor` / `whoami` and report the evidence in setup order: Node.js, Azure CLI, login/token state, then MCP connectivity. A responding Node-based FlowAgent server proves a Node runtime is available, not its exact version; mark version checks as unverified unless a tool reports them. Distinguish each confirmed result from checks you could not perform. Do not invent a failed prerequisite or say all commands work just because these checks pass. If no tested prerequisite fails, ask for the exact command and error while stating that the reported command failure remains unresolved.
+
+End every setup or setup-troubleshooting answer with these evidence lines, in order:
+- **Node.js:** observed version and source, or "runtime available (FlowAgent responded); version not verified (shell unavailable)".
+- **Azure CLI:** observed version/check and source, or "not verified (shell unavailable)" if no tool reported it.
+- **Login/token:** the observed `doctor` / `whoami` result, or "not verified".
+- **MCP connectivity:** the tool that responded, or its actual connection error.
+
+A denied shell call is not a successful check. Do not omit a line because another prerequisite passed, and do not infer an Azure CLI version from a successful token request.
 
 ## Step 1: Check Node.js
 
@@ -109,8 +121,15 @@ Three tools cover this:
 | Tool | Use it to |
 |---|---|
 | `list_accounts` | See the cached-account inventory, `effectiveConnectivityIdentity`, and `nextSignIn` settings. Inactive tenant caches do not count as identity mismatches. Acquires no token. |
-| `switch_account` | Save a preferred `username`, or omit it to clear the preference. Check `preferencePersisted` and `nextSignIn`: environment overrides still apply. |
+| `switch_account` | Needs the account the **user** chose (`username`). Called without one it changes nothing and returns the cached accounts (`switched:false`, `requiresChoice:true`). `reset:true` clears the saved preference. Check `preferencePersisted` and `nextSignIn`: environment overrides still apply. |
 | `whoami` / `doctor` | Compare the effective Connectivity username and tenant with Azure CLI, including different users in the same tenant. |
+
+**Never pick the account yourself.** When the user says "switch accounts" without
+naming one — or the name is ambiguous — call `list_accounts`, show the effective
+account, the cached accounts and the saved preference, and ask which one they
+mean. Only after they answer, call `switch_account` with that `username`.
+Use `reset:true` only when they ask to drop the saved preference. Both clear the
+cached sign-in, which cannot be undone.
 
 **When a connection tool fails with `ServiceToServiceEnvironmentNotFound`**,
 check identity before assuming the environment is missing. `list_accounts`
@@ -140,7 +159,7 @@ browser's currently-signed-in account is never used silently. Two overrides:
 Precedence, most specific first: `PA_LOGIN_HINT`, then a `switch_account`
 preference, then `PA_NO_ACCOUNT_PICKER`, then the picker.
 For example, `switch_account` with username B still targets A if
-`PA_LOGIN_HINT=A` is set. Omitting the username clears only the stored preference;
+`PA_LOGIN_HINT=A` is set. `reset:true` clears only the stored preference;
 it does not override `PA_LOGIN_HINT` or `PA_NO_ACCOUNT_PICKER`. The response
 reports the effective settings instead of promising a picker in those cases.
 

@@ -1,12 +1,12 @@
 ---
+metadata:
+  origin: Hugging Face
 name: cuda-kernels
 description: "Provides guidance for writing and benchmarking optimized CUDA kernels for NVIDIA GPUs (H100, A100, T4) targeting HuggingFace diffusers and transformers libraries. Kernels must be kernel-builder/ABI3-compliant: no pybind11, no setup.py, TORCH_LIBRARY_EXPAND bindings only. Supports models like LTX-Video, Stable Diffusion, LLaMA, Mistral, and Qwen. Includes integration with HuggingFace Kernels Hub (get_kernel) for loading pre-compiled kernels. Includes benchmarking scripts to compare kernel performance against baseline implementations."
 disable-model-invocation: false
 user-invocable: true
 allowed-tools: "Read, Grep, Glob, Bash"
 argument-hint: "kernel type: attention, rmsnorm, rope, adaln, geglu, benchmark, transformers, diffusers, huggingface-kernels, get_kernel"
-metadata:
-  origin: Hugging Face
 ---
 
 # CUDA Kernels for Diffusers & Transformers
@@ -76,7 +76,7 @@ def my_kernel(x: torch.Tensor) -> torch.Tensor:
 4. `kernel-builder check-config` passes — `[general]` needs a **dash-separated** `name` (never underscores) and a `license`, plus `[torch]` (binding sources) and `[kernel.<name>]` sections.
 5. The kernel directory is a git repository with all files committed (Nix refuses non-git builds).
 6. The build succeeds: `nix run .#build-and-copy -L`.
-7. ABI compliance passes: `kernel-builder check-abi` (after building).
+7. ABI compliance passes: `kernel-tool check-abi` (after building).
 
 ## Quick Start
 

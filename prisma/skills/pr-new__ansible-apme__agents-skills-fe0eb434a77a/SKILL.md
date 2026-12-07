@@ -109,6 +109,8 @@ artifact type, translate it:
    honor it on every path. For Markdown, verify heading levels follow the
    document hierarchy and current-state labels describe the behavior that
    exists at this point in a staged rollout.
+   Read command examples in order from the reader's starting directory.
+   Verify each relative path against the working directory at that step.
    For recurring background work, compare steady-state and transition logs:
    unchanged successes and repeated failures should not crowd out meaningful
    changes; initial failures and recoveries must remain visible.
@@ -167,8 +169,9 @@ artifact type, translate it:
 4. **Is everything still true after this change?** Diff comments and
    docstrings against the code they describe. Did you rename something
    but leave the old name in prose? Did you change behavior but leave
-   an old description? Check ADRs, `CLAUDE.md`, `AGENTS.md`, and
-   `docs/` for stale references. When implementation adds an
+   an old description? Record changes to an implemented ADR's rationale
+   or implementation scope in its revision history. Check ADRs, `CLAUDE.md`,
+   `AGENTS.md`, and `docs/` for stale references. When implementation adds an
    intentional filter or exception (e.g. stamp only compatible
    members of a mixed group), update any ADR/doc that still says
    "all" / "every" — prose that overclaims is drift even if the
@@ -539,6 +542,17 @@ wrong types, missing null checks, broken edge cases, return values that
 violate declared types, caller-surprising behavior (nullable returns,
 hidden mutation/I/O, throws the signature denies).
 
+When a diff adds any emission path (log call, print, progress write),
+check two contracts before accepting it: stream ownership and quiet
+contracts. Data output (scan results, JSON payloads, summaries) owns
+stdout; diagnostics (logs, tracebacks, warnings) own stderr. And every
+``silent``/``quiet``/verbosity flag offered by the owning component must
+gate the emission — including emissions from deep library code the flag
+owner never calls directly, which must route through a logger the flag
+owner configures. A traceback leaking into a parsed stdout stream, or
+appearing after the caller asked for silence, is a hidden side effect
+the signature denies.
+
 Also construct at least one realistic failure per public entry point:
 empty-but-not-falsy values, post-filter field combinations, async
 dependency never responds / asyncio.gather(return_exceptions=True)
@@ -771,6 +785,15 @@ Compare ADR/doc claims to what shipped. Label each finding
   "Empty" must use the same whitespace definition in every
   implementation of the check (`trim_space` / `str.strip()`, not a
   space-only cutset).
+- **Contract-field embedding** — when a producer builds a structured
+  string (status prefix, delimited field, identifier) by embedding
+  external output (tool stdout, user content), trace the producer's
+  *input*, not just the consumer's check: normalize the embedded text
+  to the field's grammar (single line, no delimiters or
+  metacharacters) at the construction site so every value the producer
+  can emit passes the consumer's validator. Verify with a round-trip
+  property (build → validate) over hostile inputs, not just the happy
+  -path value currently observed.
 - **Information exposure** — logs, errors, user-facing strings,
   persisted diffs/explanations: credentials, secrets, user content,
   internal paths? Capability grants, CORS origins, container caps —

@@ -1,4 +1,6 @@
 ---
+metadata:
+  origin: .NET
 name: code-review
 description: >-
   Deep code review of PR or materialized candidate-patch changes for correctness,
@@ -9,8 +11,6 @@ description: >-
   "analyze code changes", "check PR code quality".
   Do NOT use for: summarizing PRs, describing what changed, general PR questions,
   running tests, or fixing code.
-metadata:
-  origin: .NET
 ---
 
 # Code Review Skill
@@ -105,6 +105,12 @@ diff until anonymous retrieval and local checkout routes have both failed.
 3. **Check callers and consumers** of changed methods/properties:
    - Use LSP `findReferences` and `incomingCalls` for modified symbols
    - Understand how the changed code is used
+   - Scope text searches to the directories of the changed files first, and widen
+     one level at a time (for example `src/Controls/src/Core/`, then `src/`).
+     A whole-repository `grep`, `rg` or `glob` often hits the 20-second tool
+     limit even with a file glob, especially when several reviews run at once.
+   - After a timeout, rerun on a narrower directory. Do not treat the partial
+     results of a timed-out search as complete.
 
 4. **Review git history** of changed files:
    ```bash

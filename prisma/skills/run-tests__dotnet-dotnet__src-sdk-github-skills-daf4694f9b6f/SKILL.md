@@ -1,4 +1,6 @@
 ---
+metadata:
+  origin: .NET
 name: run-tests
 description: >-
   Select and run .NET SDK tests through the repository's diagnostic-preserving test
@@ -7,8 +9,6 @@ description: >-
   relevant test, or completed-change validation. NEVER invoke when the user says not to
   run tests yet.
 license: MIT
-metadata:
-  origin: .NET
 ---
 
 # Run tests
@@ -144,3 +144,7 @@ the rerun command.
 
 Pass `--test-binlogs` to capture logs from `MSBuildCommand` and `DotnetBuildCommand`.
 The runner writes them to a `test-binlogs` subdirectory under the run directory.
+
+If no test hook reaches the behavior, or retained TRX, binlogs, and output lack the
+information needed to diagnose a failure, use the
+[`report-ai-enablement-gap` skill](../report-ai-enablement-gap/SKILL.md).

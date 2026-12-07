@@ -1,9 +1,9 @@
 ---
+metadata:
+  origin: Alibaba
 name: anolisa-guide
 version: 1.0.0
 description: Use this skill when the user asks about ANOLISA, Alibaba Cloud Linux 4 Agentic Edition, cosh, Copilot Shell, AgentSecCore, AgentSight, Tokenless, ws-ckpt, OS Skills, or any component of ANOLISA. This includes questions about usage, configuration, commands, free quota, billing, pricing, authentication, or how to use specific features like switching to bash, token optimization, checkpoint rollback, security features, or deploying OpenClaw/Claude Code.
-metadata:
-  origin: Alibaba
 ---
 
 # ANOLISA 用户帮助助手
@@ -24,7 +24,7 @@ python3 <skill-dir>/scripts/check_docs.py
 
 | 优先级 | 文档来源 | 条件 |
 |--------|----------|------|
-| **1** | 静态文档 | `/usr/share/anolisa/skills/anolisa-guide/reference/` 存在且时效性良好（≤7天） |
+| **1** | 静态文档 | 当前技能目录的 `reference/` 存在且时效性良好（≤7天） |
 | **2** | 缓存文档 | 用户缓存存在且时效性良好 |
 | **3** | 缓存文档 | 需要更新时，自动爬取到缓存目录 |
 | **4** | 静态文档 | 爬取失败时的兜底方案 |
@@ -38,6 +38,9 @@ python3 <skill-dir>/scripts/check_docs.py
 - **后续直接复用**: 虚拟环境创建后，后续运行直接复用，无需重复安装
 
 ### 用户缓存目录结构
+
+爬取后的 Markdown 会将文章中的相对链接和图片地址转换为原网页对应的绝对 URL，
+包括指向原网页的查询参数和页内锚点，以便从本地缓存访问原站内容。
 
 ```
 ~/.cache/anolisa/

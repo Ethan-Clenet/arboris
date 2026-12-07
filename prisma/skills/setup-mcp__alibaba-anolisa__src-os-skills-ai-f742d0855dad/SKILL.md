@@ -1,9 +1,9 @@
 ---
+metadata:
+  origin: Alibaba
 name: setup-mcp
 description: 在 cosh 中添加、配置 MCP 服务器，自动转换格式并保证 JSON 正确。触发词：配置MCP、添加工具、安装MCP服务、粘贴MCP配置JSON
 version: 1.0.0
-metadata:
-  origin: Alibaba
 ---
 # 配置 MCP
 
@@ -95,6 +95,8 @@ SSE → `{"mcpServers": {"<名称>": {"url": "..."}}}`
 需要认证就加 `headers`（远程）或 `env`（本地）。
 
 不要加 `type`、`transport`、`disabled`、`alwaysAllow`、`scope` 这些字段——cosh 不认，加了只会出问题。
+
+运行下面的合并和检查命令时，按 UTF-8 解码子进程 stdout；报告编码不受继承的区域设置影响。
 
 ### 3. 写入配置文件
 

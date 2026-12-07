@@ -1,9 +1,9 @@
 ---
+metadata:
+  origin: .NET
 name: query-pipeline
 description: 'Implement and review EF Core query translation, projection visitors, split-query enumeration, and query regression tests. Use when changing query-pipeline code or choosing specification and provider coverage for a query regression.'
 user-invocable: false
-metadata:
-  origin: .NET
 ---
 
 # Query Pipeline
@@ -28,6 +28,7 @@ metadata:
 - Share repeated subqueries only when their evaluation and row selection are equivalent. Volatile expressions, query filters introduced during later navigation expansion, and required-navigation joins can change evaluation count or which row survives a limit. Check determinism and row preservation before reuse, and collect candidates within their own lambda scope.
 - Preserve SQL typing and CLR result semantics separately. Remove a cast only when its store-type effect is redundant; casts on constants can establish necessary SQL typing. SQL nullable columns do not alone describe shaper nullability: `DefaultIfEmpty` on a non-nullable scalar may require `COALESCE` to its CLR default.
 - SQL Server `JSON_CONTAINS` accepts numeric, character, and bit search values, not SQL GUID or temporal values; `OPENJSON` preserves typed comparison for other primitive collection elements.
+- A JSON type mapping does not guarantee a native JSON document: Azure SQL projects `OPENJSON ... AS JSON` as `nvarchar(max)`, and removing `WITH` also produces text. Reconcile the actual document type before using `JSON_CONTAINS` or `JSON_VALUE ... RETURNING`.
 - Remap dependent state when changing query shape. Subquery pushdown or join replacement must update scoped column references, predicates, orderings, projection bindings, and shapers; retain or recompute identifiers and their comparers when multiplicity or null extension changes.
 - Prove pruning safety beyond the final projection. An unused join can still filter or multiply rows, so honor explicit prunability and references from other clauses. Unreferenced columns can still define distinct/set-operation membership or a scalar subquery's result; preserve those contracts and compatible set-operation projections.
 

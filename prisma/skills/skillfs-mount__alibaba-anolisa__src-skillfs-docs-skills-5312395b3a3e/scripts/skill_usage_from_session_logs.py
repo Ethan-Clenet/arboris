@@ -32,8 +32,12 @@ def load_config_workspaces(config_file: Path) -> dict:
                 config = json.load(f)
             agents = config.get("agents", {})
             for agent in agents.get("list", []):
+                if not isinstance(agent, dict):
+                    continue
                 agent_id = agent.get("id", "")
                 workspace = agent.get("workspace", "")
+                if not isinstance(agent_id, str) or not isinstance(workspace, str):
+                    continue
                 if agent_id and workspace:
                     workspaces[agent_id] = workspace
         except Exception as e:
@@ -217,6 +221,8 @@ def extract_skill_from_command_direct(command: str,
 
 
 def parse_timestamp(ts) -> str:
+    if isinstance(ts, bool):
+        return "unknown"
     try:
         if isinstance(ts, str):
             dt = datetime.fromisoformat(ts.replace('Z', '+00:00'))
@@ -263,8 +269,8 @@ def analyze_session_file(session_file: Path) -> tuple[str, dict, dict]:
                     continue
 
                 ts = data.get("timestamp", "")
-                # Unix timestamp zero is a date, even though it is falsy.
-                if ts or (ts == 0 and ts is not False):
+                # Unix timestamp zero is a date, even though it is falsy; ignore booleans.
+                if not isinstance(ts, bool) and (ts or ts == 0):
                     session_date = parse_timestamp(ts)
 
                 message = data.get("message", {})
@@ -453,4 +459,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

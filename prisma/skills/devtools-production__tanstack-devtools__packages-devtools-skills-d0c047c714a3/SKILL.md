@@ -1,4 +1,6 @@
 ---
+metadata:
+  origin: TanStack
 name: devtools-production
 description: >
   Handle devtools in production vs development. removeDevtoolsOnBuild,
@@ -17,8 +19,6 @@ sources:
   - packages/devtools/tsup.config.ts
   - packages/devtools-utils/src/react/plugin.tsx
   - packages/devtools-utils/src/react/panel.tsx
-metadata:
-  origin: TanStack
 ---
 
 # TanStack Devtools Production Handling
@@ -57,13 +57,7 @@ function App() {
   return (
     <>
       <YourApp />
-      <TanStackDevtools
-        plugins={
-          [
-            /* ... */
-          ]
-        }
-      />
+      <TanStackDevtools plugins={[/* ... */]} />
     </>
   )
 }
@@ -129,13 +123,7 @@ function App() {
   return (
     <>
       <YourApp />
-      <TanStackDevtools
-        plugins={
-          [
-            /* ... */
-          ]
-        }
-      />
+      <TanStackDevtools plugins={[/* ... */]} />
     </>
   )
 }
@@ -180,13 +168,7 @@ function App() {
   return (
     <>
       <YourApp />
-      <TanStackDevtools
-        plugins={
-          [
-            /* ... */
-          ]
-        }
-      />
+      <TanStackDevtools plugins={[/* ... */]} />
     </>
   )
 }
@@ -202,11 +184,7 @@ You can combine this with `requireUrlFlag` from the shell config to hide the dev
     requireUrlFlag: true,
     urlFlag: 'debug', // visit ?debug to show devtools
   }}
-  plugins={
-    [
-      /* ... */
-    ]
-  }
+  plugins={[/* ... */]}
 />
 ```
 
@@ -225,11 +203,9 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 export default function Devtools() {
   return (
     <TanStackDevtools
-      plugins={
-        [
-          // your plugins
-        ]
-      }
+      plugins={[
+        // your plugins
+      ]}
     />
   )
 }
@@ -264,15 +240,7 @@ let DevtoolsComponent: React.ComponentType = () => null
 
 if (__DEV__) {
   const { TanStackDevtools } = await import('@tanstack/react-devtools')
-  DevtoolsComponent = () => (
-    <TanStackDevtools
-      plugins={
-        [
-          /* ... */
-        ]
-      }
-    />
-  )
+  DevtoolsComponent = () => <TanStackDevtools plugins={[/* ... */]} />
 }
 
 function App() {
@@ -404,13 +372,7 @@ function App() {
   return (
     <>
       <YourApp />
-      <TanStackDevtools
-        plugins={
-          [
-            /* ... */
-          ]
-        }
-      />
+      <TanStackDevtools plugins={[/* ... */]} />
     </>
   )
 }
