@@ -87,6 +87,21 @@ export const COLLECTIONS: CollectionSeed[] = [
     commandIds: ['sync-env', 'docker-rebuild', 'db-migrate-smoke', 'hotfix', 'adr'],
     sort: 3,
   },
+  {
+    id: 'economie-de-tokens',
+    icon: 'coins',
+    color: '#CA8A04',
+    labelFr: 'Économie de tokens',
+    labelEn: 'Token economy',
+    briefFr:
+      'Moins de tokens, même résultat. Ponytail : l’agent imite un développeur senior et livre le plus petit diff qui marche (moins de lignes et de commandes). Caveman : réponses ultra-compressées, faits techniques intacts.',
+    briefEn:
+      'Fewer tokens, same outcome. Ponytail: the agent acts like a senior developer and ships the smallest working diff (fewer lines and commands). Caveman: ultra-compressed replies with technical facts kept intact.',
+    kind: 'pack',
+    skillIds: ['ponytail', 'caveman'],
+    commandIds: [],
+    sort: 4,
+  },
 
   // ── Starters « nouveau projet » par techno ──────────────────────────────
 
@@ -648,6 +663,10 @@ export function findCollectionSeed(id: string): CollectionSeed | undefined {
 
   if (raw === 'yunt' || raw === 'yunt-docker-course') {
     return COLLECTIONS.find((c) => c.id === 'yunt-docker')
+  }
+
+  if (raw === 'token-economy' || raw === 'tokens' || raw === 'economie') {
+    return COLLECTIONS.find((c) => c.id === 'economie-de-tokens')
   }
 
   // Alias court : `tanstack` → `tanstack-starter`, `react-ts` → `react-ts-starter`
