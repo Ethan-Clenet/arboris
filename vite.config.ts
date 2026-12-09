@@ -1,5 +1,3 @@
-import { cp } from 'node:fs/promises'
-import { join } from 'node:path'
 import { defineConfig } from 'vite'
 import { devtools } from '@tanstack/devtools-vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
@@ -34,16 +32,7 @@ const config = defineConfig({
         failOnError: false,
       },
     }),
-    nitro({
-      preset: 'vercel',
-      hooks: {
-        async compiled(nitro) {
-          const src = join(nitro.options.rootDir, 'public/catalog/skills')
-          const dest = join(nitro.options.output.serverDir, 'public/catalog/skills')
-          await cp(src, dest, { recursive: true })
-        },
-      },
-    }),
+    nitro({ preset: 'vercel' }),
     viteReact(),
   ],
 })

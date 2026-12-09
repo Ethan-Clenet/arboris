@@ -41,7 +41,7 @@ export type LoadSkillMarkdownOptions = {
   fetchHeaders?: HeadersInit
 }
 
-/** SKILL.md : disque package, `public/catalog/skills` (inclus dans la fonction), sinon fetch SITE_URL. */
+/** SKILL.md : disque package, `public/catalog/skills` si présent, sinon fetch SITE_URL (jamais VERCEL_URL). */
 export async function loadSkillMarkdown(
   id: string,
   opts: LoadSkillMarkdownOptions = {},
