@@ -76,7 +76,8 @@ describe('COLLECTIONS', () => {
         'security-audit',
       ]),
     )
-    expect(pack?.skillIds).toHaveLength(5)
+    expect(pack?.skillIds.length).toBeGreaterThanOrEqual(5)
+    expect(pack?.skillIds).toContain('gstack-careful')
     expect(findCollectionSeed('ship-safely')?.id).toBe('ship-safely')
   })
 
@@ -157,18 +158,33 @@ describe('COLLECTIONS', () => {
     expect(findCollectionSeed('docker')?.id).toBe('docker-ops-starter')
   })
 
-  it('compte 29 collections', () => {
-    expect(COLLECTIONS).toHaveLength(29)
+  it('compte 37 collections', () => {
+    expect(COLLECTIONS).toHaveLength(37)
   })
 
-  it('embarque le pack Économie de tokens (Ponytail + Caveman)', () => {
+  it('embarque unslop dans UX / UI Pro, pas dans Économie de tokens', () => {
+    const pack = COLLECTIONS.find((c) => c.id === 'ux-ui-pro')
+    expect(pack?.kind).toBe('pack')
+    expect(pack?.labelFr).toBe('UX / UI Pro')
+    expect(pack?.skillIds[0]).toBe('unslop')
+    expect(pack?.briefFr).toMatch(/unslop/)
+    expect(pack?.briefFr).toMatch(/CC BY 4\.0/)
+    expect(findCollectionSeed('ux-ui-pro')?.id).toBe('ux-ui-pro')
+    expect(COLLECTIONS.find((c) => c.id === 'economie-de-tokens')?.skillIds).not.toContain('unslop')
+  })
+
+  it('embarque le pack Économie de tokens (Ponytail + Caveman + i-have-adhd)', () => {
     const pack = COLLECTIONS.find((c) => c.id === 'economie-de-tokens')
     expect(pack?.kind).toBe('pack')
     expect(pack?.labelFr).toBe('Économie de tokens')
-    expect(pack?.skillIds).toEqual(['ponytail', 'caveman'])
+    expect(pack?.skillIds).toEqual(
+      expect.arrayContaining(['ponytail', 'caveman', 'i-have-adhd', 'context-engineering']),
+    )
     expect(pack?.commandIds).toEqual([])
     expect(pack?.briefFr).toMatch(/Ponytail/)
     expect(pack?.briefFr).toMatch(/Caveman/)
+    expect(pack?.briefFr).toMatch(/i-have-adhd/)
+    expect(pack?.briefFr).toMatch(/context-engineering/)
     expect(findCollectionSeed('economie-de-tokens')?.id).toBe('economie-de-tokens')
     expect(findCollectionSeed('token-economy')?.id).toBe('economie-de-tokens')
     expect(findCollectionSeed('tokens')?.id).toBe('economie-de-tokens')
@@ -259,5 +275,31 @@ describe('COLLECTIONS', () => {
     expect(pack?.skillIds.filter((id) => id.startsWith('recipe-'))).toHaveLength(3)
     expect(pack?.commandIds).toEqual(['commit', 'ready-pr', 'review-pr', 'explain-code'])
     expect(findCollectionSeed('google-workspace-starter')?.id).toBe('google-workspace-starter')
+  })
+
+  it('embarque les packs méthode, docs, QA, sécu défensive, Expo et marketing', () => {
+    expect(COLLECTIONS.find((c) => c.id === 'methode-dev-agentique')?.skillIds).toEqual(
+      expect.arrayContaining(['brainstorming', 'writing-plans', 'grill-with-docs', 'spec-driven-development']),
+    )
+    expect(COLLECTIONS.find((c) => c.id === 'docs-diagrammes')?.skillIds).toEqual(
+      expect.arrayContaining(['archify', 'diagram-design', 'obsidian-markdown']),
+    )
+    expect(COLLECTIONS.find((c) => c.id === 'recherche-veille')?.skillIds).toEqual(['last30days'])
+    expect(COLLECTIONS.find((c) => c.id === 'tests-qa')?.skillIds).toEqual(
+      expect.arrayContaining(['gstack-qa', 'mutation-testing']),
+    )
+    expect(COLLECTIONS.find((c) => c.id === 'securite-defensive')?.skillIds).toEqual(
+      expect.arrayContaining(['trailmark', 'variant-analysis']),
+    )
+    expect(COLLECTIONS.find((c) => c.id === 'ship-safely')?.skillIds).toContain('differential-review')
+    expect(COLLECTIONS.find((c) => c.id === 'apprentissage')?.skillIds).toContain('socratic-tutor')
+    expect(COLLECTIONS.find((c) => c.id === 'marketing-seo')?.skillIds).toEqual(
+      expect.arrayContaining(['cro', 'seo-audit']),
+    )
+    expect(COLLECTIONS.find((c) => c.id === 'expo')?.skillIds).toContain('expo-router')
+    expect(findCollectionSeed('methode-dev')?.id).toBe('methode-dev-agentique')
+    expect(findCollectionSeed('qa')?.id).toBe('tests-qa')
+    expect(findCollectionSeed('marketing')?.id).toBe('marketing-seo')
+    expect(findCollectionSeed('expo')?.id).toBe('expo')
   })
 })

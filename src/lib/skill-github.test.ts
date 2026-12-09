@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import skillsLock from '../../skills-lock.json' with { type: 'json' }
 import { resolveSkillGithubUrl } from './skill-github'
@@ -17,7 +19,14 @@ describe('resolveSkillGithubUrl', () => {
     expect(src.url).toBe('https://github.com/cloudflare/security-audit-skill')
   })
 
-  it('résout ponytail et caveman vers leurs dépôts officiels', () => {
+  it('résout unslop vers le dépôt officiel heydamir/unslop', () => {
+    const src = resolveSkillGithubUrl('unslop')
+    expect(src.kind).toBe('upstream')
+    expect(src.repo).toBe('heydamir/unslop')
+    expect(src.url).toBe('https://github.com/heydamir/unslop')
+  })
+
+  it('résout ponytail, caveman et i-have-adhd vers leurs dépôts officiels', () => {
     const ponytail = resolveSkillGithubUrl('ponytail')
     expect(ponytail.kind).toBe('upstream')
     expect(ponytail.repo).toBe('DietrichGebert/ponytail')
@@ -27,19 +36,57 @@ describe('resolveSkillGithubUrl', () => {
     expect(caveman.kind).toBe('upstream')
     expect(caveman.repo).toBe('JuliusBrussee/caveman')
     expect(caveman.url).toBe('https://github.com/JuliusBrussee/caveman')
+
+    const adhd = resolveSkillGithubUrl('i-have-adhd')
+    expect(adhd.kind).toBe('upstream')
+    expect(adhd.repo).toBe('ayghri/i-have-adhd')
+    expect(adhd.url).toBe('https://github.com/ayghri/i-have-adhd')
   })
 
-  it('épinglé ponytail et caveman avec repo, chemin et commit', () => {
+  it('épinglé ponytail, caveman et i-have-adhd avec repo, chemin et commit', () => {
     const lock = skillsLock as {
       skills: Record<string, { source: string; skillPath: string; commit?: string; computedHash?: string }>
     }
-    for (const id of ['ponytail', 'caveman'] as const) {
+    for (const id of ['ponytail', 'caveman', 'i-have-adhd', 'unslop'] as const) {
       const entry = lock.skills[id]
       expect(entry.source).toMatch(/\//)
       expect(entry.skillPath).toMatch(/SKILL\.md$/)
       expect(entry.commit).toMatch(/^[a-f0-9]{40}$/)
       expect(entry.computedHash).toMatch(/^[a-f0-9]{64}$/)
     }
+  })
+
+  it('attribue unslop (CC BY 4.0) avec auteur, source et licence', () => {
+    const md = readFileSync(join(process.cwd(), 'prisma/skills/unslop/SKILL.md'), 'utf-8')
+    expect(md).toMatch(/license:\s*CC-BY-4\.0/)
+    expect(md).toContain('Damir Sokolovsky')
+    expect(md).toContain('https://github.com/heydamir/unslop')
+    expect(md).toContain('https://creativecommons.org/licenses/by/4.0/')
+    expect(md).toContain('<!-- arboris-attribution:cc-by-4.0 -->')
+  })
+
+  it('épinglé les sources officielles Superpowers, Addy Osmani et gstack', () => {
+    const lock = skillsLock as {
+      skills: Record<string, { source: string; skillPath: string; commit?: string; computedHash?: string }>
+    }
+    expect(lock.skills.brainstorming.source).toBe('obra/superpowers')
+    expect(lock.skills['context-engineering'].source).toBe('addyosmani/agent-skills')
+    expect(lock.skills['gstack-qa'].source).toBe('garrytan/gstack')
+    expect(lock.skills['gstack-careful'].source).toBe('garrytan/gstack')
+    for (const id of ['brainstorming', 'context-engineering', 'gstack-qa', 'taste-skill', 'expo-router'] as const) {
+      expect(lock.skills[id].commit).toMatch(/^[a-f0-9]{40}$/)
+      expect(lock.skills[id].computedHash).toMatch(/^[a-f0-9]{64}$/)
+    }
+  })
+
+  it('attribue les skills Trail of Bits en CC BY-SA 4.0 (share-alike)', () => {
+    const md = readFileSync(join(process.cwd(), 'prisma/skills/differential-review/SKILL.md'), 'utf-8')
+    expect(md).toMatch(/license:\s*CC-BY-SA-4\.0/)
+    expect(md).toContain('Trail of Bits')
+    expect(md).toContain('https://github.com/trailofbits/skills')
+    expect(md).toContain('https://creativecommons.org/licenses/by-sa/4.0/')
+    expect(md).toContain('<!-- arboris-attribution:cc-by-sa-4.0 -->')
+    expect(md).toMatch(/share-alike/i)
   })
 
   it('résout un skill vendor vers la racine du dépôt d’origine', () => {

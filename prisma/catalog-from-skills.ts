@@ -269,8 +269,32 @@ function inferCategory(id: string, description: string): CategorySeed['id'] {
     return 'agents'
   }
   if (slug === 'email-ops') return 'ops'
-  if (slug === 'ui-demo') return 'frontend'
-  if (slug === 'ponytail' || slug === 'caveman') return 'agents'
+  if (slug === 'ui-demo' || slug === 'unslop' || slug === 'taste-skill' || slug === 'hallmark') return 'frontend'
+  if (
+    slug === 'ponytail' ||
+    slug === 'caveman' ||
+    slug === 'i-have-adhd' ||
+    slug === 'context-engineering' ||
+    slug === 'ce-simplify-code' ||
+    slug === 'ce-optimize' ||
+    slug === 'ce-handoff'
+  ) {
+    return 'agents'
+  }
+  if (/^ce-|^matt-|^addy-|^gstack-|^superpowers-tdd|^grill-with-docs|^to-spec|^brainstorming|^writing-plans|^systematic-debugging|^verification-before-completion/.test(slug)) {
+    return 'agents'
+  }
+  if (/^expo-|^eas-|^emil-|^animate|^apple-design|^choreograph|^design-taste|^design-html|^design-motion/.test(slug)) {
+    return 'frontend'
+  }
+  if (/^tob-|^trailmark|^agentic-actions|^variant-analysis|^zeroize|^cvss-|^semgrep-rule|^supply-chain-risk/.test(slug)) {
+    return 'security'
+  }
+  if (/^mkt-/.test(slug) || slug === 'cro' || slug === 'seo-audit') return 'product'
+  if (slug === 'last30days') return 'data'
+  if (slug === 'socratic-tutor' || slug === 'diagram-design' || /^archify|^obsidian-|^json-canvas|^defuddle|^knap$/.test(slug)) {
+    return 'docs'
+  }
   if (/cisco-ios/.test(slug)) return 'ops'
   if (/^n8n-/.test(slug) || slug === 'n8n') return 'ops'
 
