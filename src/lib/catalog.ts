@@ -146,14 +146,22 @@ const COLLECTION_THEME_BY_ID: Record<string, CollectionThemeKey> = {
   'command-starter': 'ops',
   'ops-day-two': 'ops',
   'economie-de-tokens': 'ops',
+  'methode-dev-agentique': 'ops',
+  'docs-diagrammes': 'ops',
   'docker-ops-starter': 'ops',
   'yunt-docker': 'ops',
   'n8n-starter': 'ops',
   'ansible-starter': 'ops',
   'cypress-testing': 'ops',
+  'tests-qa': 'ops',
   'google-workspace-starter': 'ops',
+  apprentissage: 'ops',
+  'marketing-seo': 'ops',
+  'recherche-veille': 'data',
+  expo: 'frontend',
   sonar: 'security',
   'ship-safely': 'security',
+  'securite-defensive': 'security',
 }
 
 /**

@@ -68,10 +68,12 @@ async function hashSkillDir(dir) {
   return hash.digest('hex')
 }
 
-function sparseClone(repo, workdir, skillRelDir) {
+function sparseClone(repo, workdir, skillRelDirs) {
   mkdirSync(workdir, { recursive: true })
   const env = { ...process.env, GIT_LFS_SKIP_SMUDGE: '1' }
-  const normalized = skillRelDir.replace(/\\/g, '/').replace(/\/$/, '')
+  const dirs = (Array.isArray(skillRelDirs) ? skillRelDirs : [skillRelDirs]).map((d) =>
+    d.replace(/\\/g, '/').replace(/\/$/, ''),
+  )
   const alreadyCloned = existsSync(join(workdir, '.git'))
 
   if (!alreadyCloned) {
@@ -85,7 +87,8 @@ function sparseClone(repo, workdir, skillRelDir) {
     sh('git', ['sparse-checkout', 'init', '--no-cone'], { cwd: workdir, env })
   }
 
-  writeFileSync(join(workdir, '.git/info/sparse-checkout'), `/${normalized}/\n`)
+  const lines = [...new Set(dirs)].map((d) => `/${d}/\n`).join('')
+  writeFileSync(join(workdir, '.git/info/sparse-checkout'), lines)
   sh('git', ['sparse-checkout', 'reapply'], { cwd: workdir, env })
   sh('git', ['checkout', '-q', 'FETCH_HEAD'], { cwd: workdir, env })
 }
@@ -127,45 +130,71 @@ function patchOrigin(skillMd, publisher) {
 
 function publisherForSource(source) {
   if (String(source).startsWith('cloudflare/')) return 'Cloudflare'
-  if (source === 'DietrichGebert/ponytail') return 'DietrichGebert'
-  if (source === 'JuliusBrussee/caveman') return 'JuliusBrussee'
-  if (source === 'ayghri/i-have-adhd') return 'ayghri'
-  if (source === 'heydamir/unslop') return 'heydamir'
-  return null
+  const owner = String(source).split('/')[0]
+  return owner || null
 }
 
-/** Attribution CC BY 4.0 réappliquée à chaque sync (auteur + source + licence). */
-const CC_BY_ATTRIBUTION = {
+/** Attribution Creative Commons réappliquée à chaque sync (auteur + source + licence). */
+const CC_ATTRIBUTION = {
   'heydamir/unslop': {
+    marker: '<!-- arboris-attribution:cc-by-4.0 -->',
+    label: 'CC BY 4.0',
     author: 'Damir Sokolovsky',
     authorUrl: 'https://github.com/heydamir',
     sourceUrl: 'https://github.com/heydamir/unslop',
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    spdx: 'CC-BY-4.0',
+    shareAlike: false,
+  },
+  'trailofbits/skills': {
+    marker: '<!-- arboris-attribution:cc-by-sa-4.0 -->',
+    label: 'CC BY-SA 4.0',
+    author: 'Trail of Bits',
+    authorUrl: 'https://github.com/trailofbits',
+    sourceUrl: 'https://github.com/trailofbits/skills',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    spdx: 'CC-BY-SA-4.0',
+    shareAlike: true,
   },
 }
 
-const CC_BY_MARKER = '<!-- arboris-attribution:cc-by-4.0 -->'
+function ensureFrontmatterLicense(text, spdx) {
+  if (!text.startsWith('---')) return text
+  const end = text.indexOf('\n---', 3)
+  if (end === -1) return text
+  const fm = text.slice(4, end)
+  const body = text.slice(end + 4)
+  if (/^license:/m.test(fm)) {
+    return `---\n${fm.replace(/^license:\s*.+$/m, `license: ${spdx}`).trimEnd()}\n---${body.startsWith('\n') ? body : `\n${body}`}`
+  }
+  return `---\n${fm.trimEnd()}\nlicense: ${spdx}\n---${body.startsWith('\n') ? body : `\n${body}`}`
+}
 
-function applyCcByAttribution(destDir, source) {
-  const spec = CC_BY_ATTRIBUTION[source]
+function applyCcAttribution(destDir, source) {
+  const spec = CC_ATTRIBUTION[source]
   if (!spec) return
   const skillPath = join(destDir, 'SKILL.md')
   if (!existsSync(skillPath)) return
   let text = readFileSync(skillPath, 'utf-8')
-  if (text.includes(CC_BY_MARKER)) return
-  const block = [
-    CC_BY_MARKER,
-    `**Attribution (CC BY 4.0)** — Auteur : [${spec.author}](${spec.authorUrl}).`,
-    `Source : [${source}](${spec.sourceUrl}).`,
-    `Licence : [CC BY 4.0](${spec.licenseUrl}).`,
-    '',
-  ].join('\n')
-  const heading = text.match(/^# .+$/m)
-  if (heading && heading.index !== undefined) {
-    const at = heading.index + heading[0].length
-    text = `${text.slice(0, at)}\n\n${block}${text.slice(at).replace(/^\n+/, '\n')}`
-  } else {
-    text = `${text.trimEnd()}\n\n${block}`
+  text = ensureFrontmatterLicense(text, spec.spdx)
+  if (!text.includes(spec.marker)) {
+    const sa = spec.shareAlike
+      ? ' Les adaptations doivent rester sous la même licence (share-alike).'
+      : ''
+    const block = [
+      spec.marker,
+      `**Attribution (${spec.label})** — Auteur : [${spec.author}](${spec.authorUrl}).`,
+      `Source : [${source}](${spec.sourceUrl}).`,
+      `Licence : [${spec.label}](${spec.licenseUrl}).${sa}`,
+      '',
+    ].join('\n')
+    const heading = text.match(/^# .+$/m)
+    if (heading && heading.index !== undefined) {
+      const at = heading.index + heading[0].length
+      text = `${text.slice(0, at)}\n\n${block}${text.slice(at).replace(/^\n+/, '\n')}`
+    } else {
+      text = `${text.trimEnd()}\n\n${block}`
+    }
   }
   writeFileSync(skillPath, text)
 }
@@ -190,26 +219,21 @@ function skillDirFromPath(skillPath) {
   return normalized.replace(/\/SKILL\.md$/i, '')
 }
 
-async function syncOne(id, entry, scratch, dryRun) {
+async function materializeSkill(id, entry, repoDir, dryRun, commit) {
   const skillRelDir = skillDirFromPath(entry.skillPath)
-  const repoDir = join(scratch, entry.source.replace('/', '__'))
   const srcDir = join(repoDir, skillRelDir)
-  let commit = typeof entry.commit === 'string' && /^[a-f0-9]{40}$/i.test(entry.commit) ? entry.commit : undefined
-
   console.log(`→ ${id} (${entry.source}/${skillRelDir})`)
   if (!dryRun) {
-    sparseClone(entry.source, repoDir, skillRelDir)
     if (!existsSync(join(srcDir, 'SKILL.md'))) {
       throw new Error(`SKILL.md introuvable: ${srcDir}`)
     }
-    commit = readHeadSha(repoDir)
     copySkillTree(srcDir, join(AGENTS_DIR, id))
     copySkillTree(srcDir, join(PRISMA_DIR, id))
     const publisher = publisherForSource(entry.source)
     applyPublisherOrigin(join(AGENTS_DIR, id), publisher)
     applyPublisherOrigin(join(PRISMA_DIR, id), publisher)
-    applyCcByAttribution(join(AGENTS_DIR, id), entry.source)
-    applyCcByAttribution(join(PRISMA_DIR, id), entry.source)
+    applyCcAttribution(join(AGENTS_DIR, id), entry.source)
+    applyCcAttribution(join(PRISMA_DIR, id), entry.source)
   }
 
   const hashSource = dryRun ? join(PRISMA_DIR, id) : join(AGENTS_DIR, id)
@@ -237,18 +261,36 @@ async function main() {
   const scratch = mkdtempSync(join(tmpdir(), 'arboris-skills-lock-'))
   const updated = { ...lock, skills: { ...lock.skills } }
 
+  const bySource = new Map()
+  for (const item of selected) {
+    const source = item[1].source
+    if (!bySource.has(source)) bySource.set(source, [])
+    bySource.get(source).push(item)
+  }
+
   try {
-    for (const [id, entry] of selected) {
-      const { computedHash, commit } = await syncOne(id, entry, scratch, dryRun)
-      updated.skills[id] = {
-        source: entry.source,
-        sourceType: entry.sourceType,
-        skillPath: entry.skillPath,
-        ...(commit ? { commit } : {}),
-        computedHash,
+    for (const [source, group] of bySource) {
+      const repoDir = join(scratch, source.replace('/', '__'))
+      const relDirs = group.map(([, entry]) => skillDirFromPath(entry.skillPath))
+      if (!dryRun) {
+        console.log(`↳ clone ${source} (${relDirs.length} skill${relDirs.length > 1 ? 's' : ''})`)
+        sparseClone(source, repoDir, relDirs)
       }
-      const pin = commit ? ` @ ${commit.slice(0, 12)}` : ''
-      console.log(`  ✓ ${id}${pin} → ${computedHash.slice(0, 12)}…`)
+      const commit = dryRun
+        ? group[0][1].commit
+        : readHeadSha(repoDir)
+      for (const [id, entry] of group) {
+        const { computedHash } = await materializeSkill(id, entry, repoDir, dryRun, commit)
+        updated.skills[id] = {
+          source: entry.source,
+          sourceType: entry.sourceType,
+          skillPath: entry.skillPath,
+          ...(commit ? { commit } : {}),
+          computedHash,
+        }
+        const pin = commit ? ` @ ${String(commit).slice(0, 12)}` : ''
+        console.log(`  ✓ ${id}${pin} → ${computedHash.slice(0, 12)}…`)
+      }
     }
   } finally {
     rmSync(scratch, { recursive: true, force: true })

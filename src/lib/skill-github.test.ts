@@ -65,6 +65,30 @@ describe('resolveSkillGithubUrl', () => {
     expect(md).toContain('<!-- arboris-attribution:cc-by-4.0 -->')
   })
 
+  it('épinglé les sources officielles Superpowers, Addy Osmani et gstack', () => {
+    const lock = skillsLock as {
+      skills: Record<string, { source: string; skillPath: string; commit?: string; computedHash?: string }>
+    }
+    expect(lock.skills.brainstorming.source).toBe('obra/superpowers')
+    expect(lock.skills['context-engineering'].source).toBe('addyosmani/agent-skills')
+    expect(lock.skills['gstack-qa'].source).toBe('garrytan/gstack')
+    expect(lock.skills['gstack-careful'].source).toBe('garrytan/gstack')
+    for (const id of ['brainstorming', 'context-engineering', 'gstack-qa', 'taste-skill', 'expo-router'] as const) {
+      expect(lock.skills[id].commit).toMatch(/^[a-f0-9]{40}$/)
+      expect(lock.skills[id].computedHash).toMatch(/^[a-f0-9]{64}$/)
+    }
+  })
+
+  it('attribue les skills Trail of Bits en CC BY-SA 4.0 (share-alike)', () => {
+    const md = readFileSync(join(process.cwd(), 'prisma/skills/differential-review/SKILL.md'), 'utf-8')
+    expect(md).toMatch(/license:\s*CC-BY-SA-4\.0/)
+    expect(md).toContain('Trail of Bits')
+    expect(md).toContain('https://github.com/trailofbits/skills')
+    expect(md).toContain('https://creativecommons.org/licenses/by-sa/4.0/')
+    expect(md).toContain('<!-- arboris-attribution:cc-by-sa-4.0 -->')
+    expect(md).toMatch(/share-alike/i)
+  })
+
   it('résout un skill vendor vers la racine du dépôt d’origine', () => {
     const src = resolveSkillGithubUrl(
       'create-table-hook__tanstack-table__packages-react-table-skills-686c19936c82',
