@@ -140,6 +140,13 @@
       "skillPath": "skills/caveman/SKILL.md",
       "commit": "c1b12c1771c2314a7f2ea0ec7d503f50e323f6c4",
       "computedHash": "c907219c4521fc6691fd1fff48e4ba64b745d12e76a9b6e647a78c929e3b9414"
+    },
+    "i-have-adhd": {
+      "source": "ayghri/i-have-adhd",
+      "sourceType": "github",
+      "skillPath": "skills/i-have-adhd/SKILL.md",
+      "commit": "a4335cffce3664fbbd2731f6f7f376972641a3d8",
+      "computedHash": "c66d4e6b716873905ec7df30b0aa7cdbc3302dacc7376f2d8868e5b0098526eb"
     }
   }
 }

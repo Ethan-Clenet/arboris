@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T10:35:08.806Z",
+  "generatedAt": "2026-12-09T00:03:05.867Z",
   "stacks": [
     {
       "id": "node",
@@ -1233,6 +1233,7 @@
     "hyperframes__nousresearch-hermes-agent__optional-skills-creative-0cfc231ef11b",
     "hyperliquid__nousresearch-hermes-agent__optional-skills-blockchain-1c1ac670a091",
     "hypothesis-driven-debugging__dotnet-dotnet__src-fsharp-github-skills-5643bc67b46a",
+    "i-have-adhd",
     "i-have-adhd__tanstack-ai__agents-skills-592259dcd32c",
     "idea-refiner__microsoft-cat-agent-skills__submissions-a073054e5c50",
     "ilverify-failure__dotnet-dotnet__src-fsharp-github-skills-0db4d6cfe1c6",
@@ -6695,6 +6696,9 @@
       "recipe-share-folder-with-team",
       "recipe-sync-contacts-to-sheet",
       "recipe-watch-drive-changes"
+    ],
+    "ayghri": [
+      "i-have-adhd"
     ],
     "Vercel": [
       "next-cache-components-adoption",

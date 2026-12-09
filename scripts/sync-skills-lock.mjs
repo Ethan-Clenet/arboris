@@ -129,6 +129,7 @@ function publisherForSource(source) {
   if (String(source).startsWith('cloudflare/')) return 'Cloudflare'
   if (source === 'DietrichGebert/ponytail') return 'DietrichGebert'
   if (source === 'JuliusBrussee/caveman') return 'JuliusBrussee'
+  if (source === 'ayghri/i-have-adhd') return 'ayghri'
   return null
 }
 

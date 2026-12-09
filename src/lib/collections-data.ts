@@ -94,11 +94,11 @@ export const COLLECTIONS: CollectionSeed[] = [
     labelFr: 'Économie de tokens',
     labelEn: 'Token economy',
     briefFr:
-      'Moins de tokens, même résultat. Ponytail : l’agent imite un développeur senior et livre le plus petit diff qui marche (moins de lignes et de commandes). Caveman : réponses ultra-compressées, faits techniques intacts.',
+      'Moins de tokens, même résultat. Ponytail : l’agent imite un développeur senior et livre le plus petit diff qui marche (moins de lignes et de commandes). Caveman : réponses ultra-compressées, faits techniques intacts. i-have-adhd : action d’abord, étapes numérotées, sans préambule — pour ne pas noyer la réponse.',
     briefEn:
-      'Fewer tokens, same outcome. Ponytail: the agent acts like a senior developer and ships the smallest working diff (fewer lines and commands). Caveman: ultra-compressed replies with technical facts kept intact.',
+      'Fewer tokens, same outcome. Ponytail: the agent acts like a senior developer and ships the smallest working diff (fewer lines and commands). Caveman: ultra-compressed replies with technical facts kept intact. i-have-adhd: lead with the next action, numbered steps, no preamble — so the answer is not buried.',
     kind: 'pack',
-    skillIds: ['ponytail', 'caveman'],
+    skillIds: ['ponytail', 'caveman', 'i-have-adhd'],
     commandIds: [],
     sort: 4,
   },

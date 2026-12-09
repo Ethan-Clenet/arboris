@@ -161,14 +161,15 @@ describe('COLLECTIONS', () => {
     expect(COLLECTIONS).toHaveLength(29)
   })
 
-  it('embarque le pack Économie de tokens (Ponytail + Caveman)', () => {
+  it('embarque le pack Économie de tokens (Ponytail + Caveman + i-have-adhd)', () => {
     const pack = COLLECTIONS.find((c) => c.id === 'economie-de-tokens')
     expect(pack?.kind).toBe('pack')
     expect(pack?.labelFr).toBe('Économie de tokens')
-    expect(pack?.skillIds).toEqual(['ponytail', 'caveman'])
+    expect(pack?.skillIds).toEqual(['ponytail', 'caveman', 'i-have-adhd'])
     expect(pack?.commandIds).toEqual([])
     expect(pack?.briefFr).toMatch(/Ponytail/)
     expect(pack?.briefFr).toMatch(/Caveman/)
+    expect(pack?.briefFr).toMatch(/i-have-adhd/)
     expect(findCollectionSeed('economie-de-tokens')?.id).toBe('economie-de-tokens')
     expect(findCollectionSeed('token-economy')?.id).toBe('economie-de-tokens')
     expect(findCollectionSeed('tokens')?.id).toBe('economie-de-tokens')

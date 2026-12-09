@@ -17,7 +17,7 @@ describe('resolveSkillGithubUrl', () => {
     expect(src.url).toBe('https://github.com/cloudflare/security-audit-skill')
   })
 
-  it('résout ponytail et caveman vers leurs dépôts officiels', () => {
+  it('résout ponytail, caveman et i-have-adhd vers leurs dépôts officiels', () => {
     const ponytail = resolveSkillGithubUrl('ponytail')
     expect(ponytail.kind).toBe('upstream')
     expect(ponytail.repo).toBe('DietrichGebert/ponytail')
@@ -27,13 +27,18 @@ describe('resolveSkillGithubUrl', () => {
     expect(caveman.kind).toBe('upstream')
     expect(caveman.repo).toBe('JuliusBrussee/caveman')
     expect(caveman.url).toBe('https://github.com/JuliusBrussee/caveman')
+
+    const adhd = resolveSkillGithubUrl('i-have-adhd')
+    expect(adhd.kind).toBe('upstream')
+    expect(adhd.repo).toBe('ayghri/i-have-adhd')
+    expect(adhd.url).toBe('https://github.com/ayghri/i-have-adhd')
   })
 
-  it('épinglé ponytail et caveman avec repo, chemin et commit', () => {
+  it('épinglé ponytail, caveman et i-have-adhd avec repo, chemin et commit', () => {
     const lock = skillsLock as {
       skills: Record<string, { source: string; skillPath: string; commit?: string; computedHash?: string }>
     }
-    for (const id of ['ponytail', 'caveman'] as const) {
+    for (const id of ['ponytail', 'caveman', 'i-have-adhd'] as const) {
       const entry = lock.skills[id]
       expect(entry.source).toMatch(/\//)
       expect(entry.skillPath).toMatch(/SKILL\.md$/)
