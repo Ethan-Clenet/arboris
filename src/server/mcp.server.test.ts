@@ -1,3 +1,5 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildCatalogManifest } from '#/lib/catalog-manifest'
 import type { SkillSeed } from '../../prisma/catalog-data'
@@ -190,6 +192,81 @@ describe('handleMcpRequest', () => {
     })
     const colPayload = JSON.parse(col?.content?.[0]?.text ?? '{}') as { id: string }
     expect(colPayload.id).toBe('sonar')
+  })
+
+  it('handshake Streamable HTTP : session, protocoles, initialized 202, GET 405, DELETE', async () => {
+    const initJune = await mcpRpc('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'cursor', version: '1' },
+    })
+    expect(initJune.status).toBe(200)
+    const session = initJune.headers.get('mcp-session-id')
+    expect(session).toMatch(/^[0-9a-f-]{8,}/i)
+    const juneJson = (await initJune.json()) as { result?: { protocolVersion?: string } }
+    expect(juneJson.result?.protocolVersion).toBe('2025-06-18')
+
+    const initMarch = await mcpRpc('initialize', {
+      protocolVersion: '2025-03-26',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '0' },
+    })
+    expect(initMarch.status).toBe(200)
+    expect(initMarch.headers.get('mcp-session-id')).toBeTruthy()
+    const marchJson = (await initMarch.json()) as { result?: { protocolVersion?: string } }
+    expect(marchJson.result?.protocolVersion).toBe('2025-03-26')
+
+    const initialized = await handleMcpRequest(
+      new Request('http://localhost/mcp', {
+        method: 'POST',
+        headers: {
+          ...MCP_HEADERS,
+          'mcp-session-id': session ?? '',
+          'mcp-protocol-version': '2025-06-18',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+      }),
+    )
+    expect(initialized.status).toBe(202)
+
+    const get = await handleMcpRequest(
+      new Request('http://localhost/mcp', {
+        method: 'GET',
+        headers: { Accept: 'text/event-stream', 'mcp-session-id': session ?? '' },
+      }),
+    )
+    expect(get.status).toBe(405)
+    expect(get.headers.get('Allow') ?? '').toMatch(/POST/)
+
+    const del = await handleMcpRequest(
+      new Request('http://localhost/mcp', {
+        method: 'DELETE',
+        headers: { 'mcp-session-id': session ?? '' },
+      }),
+    )
+    expect(del.status).toBe(200)
+  })
+
+  it('client SDK Streamable HTTP : connect, session, tools/list (GET 405 ignoré)', async () => {
+    const transport = new StreamableHTTPClientTransport(new URL('http://localhost/mcp'), {
+      fetch: async (input, init) => {
+        const request = new Request(input, init)
+        request.headers.set('x-forwarded-for', '203.0.113.77')
+        return handleMcpRequest(request)
+      },
+    })
+    const client = new Client({ name: 'sdk-test', version: '0.0.0' })
+    await client.connect(transport)
+    expect(transport.sessionId).toMatch(/^[0-9a-f-]{8,}/i)
+    const listed = await client.listTools()
+    expect(listed.tools.map((tool) => tool.name).sort()).toEqual([
+      'get_collection',
+      'get_skill',
+      'list_collections',
+      'recommend_skills',
+      'search_skills',
+    ])
+    await client.close()
   })
 
   it('rate-limite par IP (429)', async () => {

@@ -101,6 +101,7 @@ describe('page MCP', () => {
     expect(screen.getByText(/search_skills/)).toBeTruthy()
     expect(screen.getByText(/claude mcp add --transport http/i)).toBeTruthy()
     expect(screen.getAllByText(/\.cursor\/mcp\.json/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Mcp-Session-Id/).length).toBeGreaterThan(0)
   })
 })
 

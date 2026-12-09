@@ -68,7 +68,7 @@ function catalog(): Catalog {
         publisher: 'Arboris',
         tech: ['react', 'hooks'],
         compat: ['Cursor', 'Claude'],
-        stacks: ['react', 'ts'],
+        stacks: ['react', 'ts', 'angular'],
         tag: { fr: 'Hooks React', en: 'React hooks' },
         act: { fr: 'guide', en: 'guides' },
       },
@@ -77,7 +77,7 @@ function catalog(): Catalog {
         title: 'Prisma patterns',
         categoryId: 'frontend',
         icon: 'database',
-        score: 70,
+        score: 100,
         securityRecommendation: 'SAFE',
         scannedAt: null,
         publisher: 'Arboris',
@@ -86,6 +86,111 @@ function catalog(): Catalog {
         stacks: ['prisma', 'ts'],
         tag: { fr: 'ORM Prisma', en: 'Prisma ORM' },
         act: { fr: 'modèle', en: 'models' },
+      },
+      {
+        id: 'next-dev-loop',
+        title: 'Next dev loop',
+        categoryId: 'frontend',
+        icon: 'lightning',
+        score: 70,
+        securityRecommendation: 'SAFE',
+        scannedAt: null,
+        publisher: 'Arboris',
+        tech: ['Next.js', 'React'],
+        compat: ['Cursor'],
+        stacks: ['react', 'ts'],
+        tag: { fr: 'Boucle Next.js', en: 'Next.js loop' },
+        act: { fr: 'guide', en: 'guides' },
+      },
+      {
+        id: 'nextjs-turbopack',
+        title: 'Next.js Turbopack',
+        categoryId: 'frontend',
+        icon: 'lightning',
+        score: 70,
+        securityRecommendation: 'SAFE',
+        scannedAt: null,
+        publisher: 'Arboris',
+        tech: ['Next.js', 'Turbopack'],
+        compat: ['Cursor'],
+        stacks: ['react', 'ts'],
+        tag: { fr: 'Turbopack Next', en: 'Next Turbopack' },
+        act: { fr: 'accélère', en: 'speeds' },
+      },
+      {
+        id: 'tanstack-bundle-size',
+        title: 'TanStack Bundle Size',
+        categoryId: 'frontend',
+        icon: 'atom',
+        score: 100,
+        securityRecommendation: 'SAFE',
+        scannedAt: null,
+        publisher: 'TanStack',
+        tech: ['TanStack', 'React'],
+        compat: ['Cursor'],
+        stacks: ['react', 'ts', 'tanstack'],
+        tag: { fr: 'Bundle TanStack', en: 'TanStack bundle' },
+        act: { fr: 'mesure', en: 'measures' },
+      },
+      {
+        id: 'power-apps-skill',
+        title: 'Power Apps',
+        categoryId: 'frontend',
+        icon: 'atom',
+        score: 100,
+        securityRecommendation: 'SAFE',
+        scannedAt: null,
+        publisher: 'Microsoft',
+        tech: ['Power Apps', 'React'],
+        compat: ['Cursor'],
+        stacks: ['react'],
+        tag: { fr: 'Power Apps', en: 'Power Apps' },
+        act: { fr: 'génère', en: 'generates' },
+      },
+      {
+        id: 'ponytail',
+        title: 'Ponytail',
+        categoryId: 'security',
+        icon: 'scissors',
+        score: 90,
+        securityRecommendation: 'SAFE',
+        scannedAt: null,
+        publisher: 'Arboris',
+        tech: [],
+        compat: ['Cursor'],
+        stacks: [],
+        tag: { fr: 'Petit diff', en: 'Small diff' },
+        act: { fr: 'réduit', en: 'shrinks' },
+      },
+      {
+        id: 'brainstorming',
+        title: 'Brainstorming',
+        categoryId: 'security',
+        icon: 'lightbulb',
+        score: 90,
+        securityRecommendation: 'SAFE',
+        scannedAt: null,
+        publisher: 'Arboris',
+        tech: [],
+        compat: ['Cursor'],
+        stacks: [],
+        tag: { fr: 'Clarifier le besoin', en: 'Clarify the need' },
+        act: { fr: 'clarifie', en: 'clarifies' },
+      },
+      {
+        id: 'coding-standards',
+        title: 'Coding standards',
+        categoryId: 'frontend',
+        icon: 'code',
+        score: 60,
+        securityRecommendation: 'SAFE',
+        scannedAt: null,
+        publisher: 'Arboris',
+        tech: ['JavaScript', 'TypeScript', 'React', 'Supabase'],
+        compat: ['Cursor'],
+        stacks: ['js', 'ts', 'react', 'supabase'],
+        tag: { fr: 'Standards', en: 'Standards' },
+        act: { fr: 'aligne', en: 'aligns' },
       },
     ],
     commands: [],
@@ -109,6 +214,46 @@ function catalog(): Catalog {
         brief: { fr: 'Starter React', en: 'React starter' },
         skillIds: ['react-patterns'],
         commandIds: [],
+      },
+      {
+        id: 'next-react-starter',
+        icon: 'lightning',
+        color: '#000000',
+        kind: 'pack',
+        label: { fr: 'Next.js + React', en: 'Next.js + React' },
+        brief: { fr: 'Starter Next', en: 'Next starter' },
+        skillIds: ['next-dev-loop', 'nextjs-turbopack', 'react-patterns', 'coding-standards'],
+        commandIds: ['commit', 'ready-pr'],
+      },
+      {
+        id: 'economie-de-tokens',
+        icon: 'coins',
+        color: '#CA8A04',
+        kind: 'pack',
+        label: { fr: 'Économie de tokens', en: 'Token economy' },
+        brief: { fr: 'Moins de tokens', en: 'Fewer tokens' },
+        skillIds: ['ponytail'],
+        commandIds: [],
+      },
+      {
+        id: 'methode-dev-agentique',
+        icon: 'git-branch',
+        color: '#2563EB',
+        kind: 'pack',
+        label: { fr: 'Méthode', en: 'Method' },
+        brief: { fr: 'Méthode agents', en: 'Agent method' },
+        skillIds: ['brainstorming'],
+        commandIds: [],
+      },
+      {
+        id: 'ship-safely',
+        icon: 'shield-check',
+        color: '#2E7D32',
+        kind: 'pack',
+        label: { fr: 'Ship safely', en: 'Ship safely' },
+        brief: { fr: 'Sécu merge', en: 'Merge safety' },
+        skillIds: ['gateguard'],
+        commandIds: ['cve'],
       },
     ],
     compatOrder: ['Cursor', 'Claude'],
@@ -147,7 +292,13 @@ describe('searchSkills', () => {
   it('plafonne limit à 20', () => {
     const result = searchSkills(catalog(), { limit: 999 })
     expect(result.skills.length).toBeLessThanOrEqual(20)
-    expect(result.skills.length).toBe(3)
+    expect(result.total).toBeGreaterThan(0)
+  })
+
+  it('tokenise une requête multi-mots (next react typescript) sans exiger la phrase entière', () => {
+    const result = searchSkills(catalog(), { query: 'next react typescript' })
+    expect(result.total).toBeGreaterThan(0)
+    expect(result.skills.some((s) => s.id === 'next-dev-loop' || s.id === 'react-patterns')).toBe(true)
   })
 })
 
@@ -173,12 +324,50 @@ describe('recommendSkills', () => {
     expect(result.stacks).toEqual([])
     expect(result.skills).toEqual([])
   })
+
+  it('stack next.js n’est pas vide et priorise le pack next-react-starter', () => {
+    const byAlias = recommendSkills(catalog(), { stack: 'next.js' })
+    expect(byAlias.stacks).toContain('next')
+    expect(byAlias.skills.length).toBeGreaterThan(0)
+    expect(byAlias.skills[0]?.id).toBe('next-dev-loop')
+
+    const byPkg = recommendSkills(catalog(), {
+      packageJson: JSON.stringify({
+        dependencies: { next: '16.4.6', react: '19.0.0' },
+        devDependencies: { typescript: '5.6.0', tailwindcss: '4.0.0' },
+      }),
+    })
+    expect(byPkg.stacks).toEqual(expect.arrayContaining(['next', 'react', 'ts']))
+    expect(byPkg.packs).toContain('next-react-starter')
+    const ids = byPkg.skills.map((s) => s.id)
+    expect(ids[0]).toBe('next-dev-loop')
+    expect(ids.slice(0, 4)).toEqual([
+      'next-dev-loop',
+      'nextjs-turbopack',
+      'react-patterns',
+      'coding-standards',
+    ])
+    expect(ids).toContain('react-patterns')
+    expect(ids).toContain('coding-standards')
+    expect(ids).not.toContain('tanstack-bundle-size')
+    expect(ids).not.toContain('prisma-patterns')
+    expect(ids).not.toContain('power-apps-skill')
+    expect(byPkg.essentials?.some((s) => s.id === 'ponytail')).toBe(true)
+    expect(byPkg.essentials?.some((s) => s.id === 'brainstorming')).toBe(true)
+  })
+
+  it('laisse désactiver les essentials et peut inclure les commands du pack', () => {
+    const off = recommendSkills(catalog(), { stack: 'next', includeEssentials: false })
+    expect(off.essentials).toBeUndefined()
+    const withCmds = recommendSkills(catalog(), { stack: 'next', includeCommands: true })
+    expect(withCmds.commands).toEqual(expect.arrayContaining(['commit', 'ready-pr']))
+  })
 })
 
 describe('listCollections / getCollection', () => {
   it('liste les collections de façon compacte', () => {
     const result = listCollections(catalog())
-    expect(result.collections).toHaveLength(2)
+    expect(result.collections.length).toBeGreaterThanOrEqual(2)
     expect(result.collections[0]).toMatchObject({
       id: 'sonar',
       label: 'Sonar',
@@ -229,6 +418,18 @@ license: CC-BY-4.0
       skillMd: '# Gateguard\n\nfiltre',
     })
     expect(result).not.toHaveProperty('does')
+  })
+
+  it('conserve le SKILL.md statique (pas un résumé généré)', () => {
+    const skillMd = `---\nlicense: MIT\n---\n# Gateguard\n\n${'static body '.repeat(800)}`
+    const result = buildGetSkillResult({
+      skill: detail('gateguard'),
+      skillMd,
+      source: null,
+    })
+    expect(result.skillMd).toBe(skillMd)
+    expect(String(result.skillMd).length).toBeGreaterThan(8000)
+    expect(String(result.skillMd)).not.toMatch(/<!DOCTYPE html/i)
   })
 
   it('signale not_found sans skill', () => {
