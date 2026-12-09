@@ -18,16 +18,48 @@ function catalogOrigin(): string | null {
   return SITE_URL
 }
 
+/** True si le texte ressemble à un SKILL.md, pas à une page HTML (auth Vercel). */
+export function isSkillMarkdownText(text: string, contentType?: string | null): boolean {
+  const type = contentType?.split(';')[0]?.trim().toLowerCase() ?? ''
+  if (type === 'text/html' || type === 'application/xhtml+xml') return false
+  const trimmed = text.trimStart()
+  if (!trimmed) return false
+  if (/^<!DOCTYPE html/i.test(trimmed) || /^<html[\s>]/i.test(trimmed)) return false
+  const head = trimmed.slice(0, 800)
+  if (/<html[\s>]/i.test(head) && /data-dpl-id|vercel/i.test(head)) return false
+  return true
+}
+
+function catalogFetchHeaders(extra?: HeadersInit): Headers {
+  const headers = new Headers(extra)
+  if (!headers.has('Accept')) {
+    headers.set('Accept', 'text/markdown, text/plain;q=0.9, */*;q=0.1')
+  }
+  const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim()
+  if (bypass && !headers.has('x-vercel-protection-bypass')) {
+    headers.set('x-vercel-protection-bypass', bypass)
+  }
+  return headers
+}
+
+export type LoadSkillMarkdownOptions = {
+  /** En-têtes à transférer vers le fetch CDN (cookie preview, bypass). */
+  fetchHeaders?: HeadersInit
+}
+
 /** SKILL.md : disque package, copie CDN `public/catalog/skills`, sinon fetch du déploiement. */
-export async function loadSkillMarkdown(id: string): Promise<string | null> {
+export async function loadSkillMarkdown(
+  id: string,
+  opts: LoadSkillMarkdownOptions = {},
+): Promise<string | null> {
   if (!isSafeCatalogId(id)) return null
 
   const fromPackage = await readSkillFile(SKILLS_DIR, id)
-  if (fromPackage?.trim()) return fromPackage.trim()
+  if (fromPackage?.trim() && isSkillMarkdownText(fromPackage)) return fromPackage.trim()
 
   try {
     const fromPublic = await readFile(publicSkillMdPath(id), 'utf-8')
-    if (fromPublic.trim()) return fromPublic.trim()
+    if (fromPublic.trim() && isSkillMarkdownText(fromPublic)) return fromPublic.trim()
   } catch {
     // pas de copie locale (serverless) — essai CDN
   }
@@ -35,10 +67,14 @@ export async function loadSkillMarkdown(id: string): Promise<string | null> {
   const origin = catalogOrigin()
   if (!origin) return null
   try {
-    const res = await fetch(`${origin}/catalog/skills/${encodeURIComponent(id)}.md`)
+    const res = await fetch(`${origin}/catalog/skills/${encodeURIComponent(id)}.md`, {
+      headers: catalogFetchHeaders(opts.fetchHeaders),
+      redirect: 'manual',
+    })
     if (!res.ok) return null
     const text = (await res.text()).trim()
-    return text || null
+    if (!text || !isSkillMarkdownText(text, res.headers.get('content-type'))) return null
+    return text
   } catch {
     return null
   }

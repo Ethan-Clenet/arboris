@@ -12,6 +12,7 @@ import ServerErrorPage from './ServerErrorPage'
 import Header from './Header'
 import { ConfidentialitePage } from '#/routes/confidentialite'
 import { MentionsLegalesPage } from '#/routes/mentions-legales'
+import { McpDocsPage } from '#/routes/mcp-docs'
 
 function wrap(ui: ReactNode) {
   return (
@@ -42,6 +43,7 @@ describe('AppShell', () => {
     const footer = screen.getByRole('contentinfo')
     expect(footer.querySelector('a[href="mailto:ethan.clenet@outlook.fr"]')?.textContent).toMatch(/contact/i)
     expect(footer.querySelector('a[href="/getting-started"]')?.textContent).toMatch(/installer la cli/i)
+    expect(footer.querySelector('a[href="/mcp-docs"]')?.textContent).toMatch(/mcp/i)
     expect(footer.querySelector('a[href="https://clenet.is-a.dev/"]')?.textContent).toMatch(
       /créé par ethan clenet/i,
     )
@@ -88,6 +90,17 @@ describe('Header', () => {
     expect(screen.getByRole('button', { name: /fermer le menu/i })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: /fermer le menu/i }))
     expect(document.getElementById('mobile-nav')).toBeNull()
+  })
+})
+
+describe('page MCP', () => {
+  it('explique l’endpoint public et donne les configs clients', () => {
+    render(wrap(<McpDocsPage />))
+    expect(screen.getByRole('heading', { name: 'Serveur MCP Arboris' })).toBeTruthy()
+    expect(screen.getByText(/lecture seule/i)).toBeTruthy()
+    expect(screen.getByText(/search_skills/)).toBeTruthy()
+    expect(screen.getByText(/claude mcp add --transport http/i)).toBeTruthy()
+    expect(screen.getAllByText(/\.cursor\/mcp\.json/).length).toBeGreaterThan(0)
   })
 })
 

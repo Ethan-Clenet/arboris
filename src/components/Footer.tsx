@@ -28,6 +28,9 @@ export default function Footer() {
           <Link to="/collections" className="cursor-pointer text-[12.5px] text-[var(--text-2)] transition-colors hover:text-[var(--text-1)]">
             {t.nav.collections} →
           </Link>
+          <Link to="/mcp-docs" className="cursor-pointer text-[12.5px] text-[var(--text-2)] transition-colors hover:text-[var(--text-1)]">
+            {t.home.mcp} →
+          </Link>
         </div>
         <nav
           className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--border)] pt-3 text-[12px] text-[var(--text-3)]"

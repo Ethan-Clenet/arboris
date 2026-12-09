@@ -55,6 +55,7 @@ describe('sources sitemap hors DB', () => {
       '/skills',
       '/commands',
       '/collections',
+      '/mcp-docs',
       '/mentions-legales',
       '/confidentialite',
     ])
