@@ -53,26 +53,29 @@ describe('loadSkillMarkdown', () => {
     await expect(loadSkillMarkdown('gateguard')).resolves.toBeNull()
   })
 
-  it('retourne le markdown CDN et transmet cookie / bypass', async () => {
+  it('lit public/catalog/skills sans fetch', async () => {
+    const staticMd = '---\nlicense: MIT\n---\n# Gateguard from public\n' + 'x'.repeat(2000)
+    vi.mocked(readFile).mockResolvedValue(staticMd)
+    const md = await loadSkillMarkdown('gateguard')
+    expect(md).toBe(staticMd.trim())
+    expect(md?.length).toBeGreaterThan(2000)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('fetch l’origine publique, jamais VERCEL_URL', async () => {
     fetchMock.mockResolvedValue(
       new Response('---\nname: gateguard\n---\n# Gateguard\n', {
         status: 200,
         headers: { 'content-type': 'text/markdown; charset=utf-8' },
       }),
     )
-    const md = await loadSkillMarkdown('gateguard', {
-      fetchHeaders: {
-        cookie: 'auth=1',
-        'x-vercel-protection-bypass': 'tok',
-      },
-    })
+    const md = await loadSkillMarkdown('gateguard')
     expect(md).toContain('# Gateguard')
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('https://preview.example.vercel.app/catalog/skills/gateguard.md')
-    const headers = new Headers(init.headers)
-    expect(headers.get('cookie')).toBe('auth=1')
-    expect(headers.get('x-vercel-protection-bypass')).toBe('tok')
+    expect(url).toBe('https://arboristhree.xyz/catalog/skills/gateguard.md')
+    expect(url).not.toMatch(/vercel\.app/i)
+    expect(url).not.toContain('preview.example.vercel.app')
     expect(init.redirect).toBe('manual')
   })
 })

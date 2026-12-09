@@ -420,6 +420,18 @@ license: CC-BY-4.0
     expect(result).not.toHaveProperty('does')
   })
 
+  it('conserve le SKILL.md statique (pas un résumé généré)', () => {
+    const skillMd = `---\nlicense: MIT\n---\n# Gateguard\n\n${'static body '.repeat(800)}`
+    const result = buildGetSkillResult({
+      skill: detail('gateguard'),
+      skillMd,
+      source: null,
+    })
+    expect(result.skillMd).toBe(skillMd)
+    expect(String(result.skillMd).length).toBeGreaterThan(8000)
+    expect(String(result.skillMd)).not.toMatch(/<!DOCTYPE html/i)
+  })
+
   it('signale not_found sans skill', () => {
     expect(buildGetSkillResult({ skill: null, skillMd: null, source: null, id: 'nope' })).toEqual({
       error: 'not_found',

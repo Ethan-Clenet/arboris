@@ -11,10 +11,8 @@ function publicSkillMdPath(id: string): string {
   return join(process.cwd(), 'public', 'catalog', 'skills', `${id}.md`)
 }
 
-function catalogOrigin(): string | null {
-  const vercel = process.env.VERCEL_URL?.trim()
-  if (vercel) return `https://${vercel.replace(/^https?:\/\//, '')}`
-  if (process.env.NODE_ENV === 'development') return null
+/** Origine publique uniquement — jamais VERCEL_URL (preview SSO / *.vercel.app). */
+function catalogOrigin(): string {
   return SITE_URL
 }
 
@@ -35,10 +33,6 @@ function catalogFetchHeaders(extra?: HeadersInit): Headers {
   if (!headers.has('Accept')) {
     headers.set('Accept', 'text/markdown, text/plain;q=0.9, */*;q=0.1')
   }
-  const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim()
-  if (bypass && !headers.has('x-vercel-protection-bypass')) {
-    headers.set('x-vercel-protection-bypass', bypass)
-  }
   return headers
 }
 
@@ -47,7 +41,7 @@ export type LoadSkillMarkdownOptions = {
   fetchHeaders?: HeadersInit
 }
 
-/** SKILL.md : disque package, copie CDN `public/catalog/skills`, sinon fetch du déploiement. */
+/** SKILL.md : disque package, `public/catalog/skills` (inclus dans la fonction), sinon fetch SITE_URL. */
 export async function loadSkillMarkdown(
   id: string,
   opts: LoadSkillMarkdownOptions = {},
