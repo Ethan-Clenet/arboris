@@ -16,6 +16,8 @@ import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as GettingStartedRouteImport } from './routes/getting-started'
 import { Route as Google2d4e68e917b5f045DothtmlRouteImport } from './routes/google2d4e68e917b5f045[.]html'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
+import { Route as McpRouteImport } from './routes/mcp'
+import { Route as McpDocsRouteImport } from './routes/mcp-docs'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapCollectionsDotxmlRouteImport } from './routes/sitemap-collections[.]xml'
@@ -68,6 +70,16 @@ const Google2d4e68e917b5f045DothtmlRoute =
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
   id: '/llms.txt',
   path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpDocsRoute = McpDocsRouteImport.update({
+  id: '/mcp-docs',
+  path: '/mcp-docs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
@@ -165,6 +177,8 @@ export interface FileRoutesByFullPath {
   '/getting-started': typeof GettingStartedRoute
   '/google2d4e68e917b5f045.html': typeof Google2d4e68e917b5f045DothtmlRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/mcp': typeof McpRoute
+  '/mcp-docs': typeof McpDocsRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap-collections.xml': typeof SitemapCollectionsDotxmlRoute
@@ -191,6 +205,8 @@ export interface FileRoutesByTo {
   '/getting-started': typeof GettingStartedRoute
   '/google2d4e68e917b5f045.html': typeof Google2d4e68e917b5f045DothtmlRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/mcp': typeof McpRoute
+  '/mcp-docs': typeof McpDocsRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap-collections.xml': typeof SitemapCollectionsDotxmlRoute
@@ -218,6 +234,8 @@ export interface FileRoutesById {
   '/getting-started': typeof GettingStartedRoute
   '/google2d4e68e917b5f045.html': typeof Google2d4e68e917b5f045DothtmlRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/mcp': typeof McpRoute
+  '/mcp-docs': typeof McpDocsRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap-collections.xml': typeof SitemapCollectionsDotxmlRoute
@@ -246,6 +264,8 @@ export interface FileRouteTypes {
     | '/getting-started'
     | '/google2d4e68e917b5f045.html'
     | '/llms.txt'
+    | '/mcp'
+    | '/mcp-docs'
     | '/mentions-legales'
     | '/robots.txt'
     | '/sitemap-collections.xml'
@@ -272,6 +292,8 @@ export interface FileRouteTypes {
     | '/getting-started'
     | '/google2d4e68e917b5f045.html'
     | '/llms.txt'
+    | '/mcp'
+    | '/mcp-docs'
     | '/mentions-legales'
     | '/robots.txt'
     | '/sitemap-collections.xml'
@@ -298,6 +320,8 @@ export interface FileRouteTypes {
     | '/getting-started'
     | '/google2d4e68e917b5f045.html'
     | '/llms.txt'
+    | '/mcp'
+    | '/mcp-docs'
     | '/mentions-legales'
     | '/robots.txt'
     | '/sitemap-collections.xml'
@@ -325,6 +349,8 @@ export interface RootRouteChildren {
   GettingStartedRoute: typeof GettingStartedRoute
   Google2d4e68e917b5f045DothtmlRoute: typeof Google2d4e68e917b5f045DothtmlRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
+  McpRoute: typeof McpRoute
+  McpDocsRoute: typeof McpDocsRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapCollectionsDotxmlRoute: typeof SitemapCollectionsDotxmlRoute
@@ -393,6 +419,20 @@ declare module '@tanstack/react-router' {
       path: '/llms.txt'
       fullPath: '/llms.txt'
       preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp-docs': {
+      id: '/mcp-docs'
+      path: '/mcp-docs'
+      fullPath: '/mcp-docs'
+      preLoaderRoute: typeof McpDocsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mentions-legales': {
@@ -525,6 +565,8 @@ const rootRouteChildren: RootRouteChildren = {
   GettingStartedRoute: GettingStartedRoute,
   Google2d4e68e917b5f045DothtmlRoute: Google2d4e68e917b5f045DothtmlRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
+  McpRoute: McpRoute,
+  McpDocsRoute: McpDocsRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapCollectionsDotxmlRoute: SitemapCollectionsDotxmlRoute,

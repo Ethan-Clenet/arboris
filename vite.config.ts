@@ -21,6 +21,7 @@ const config = defineConfig({
         { path: '/collections' },
         { path: '/commands' },
         { path: '/getting-started' },
+        { path: '/mcp-docs' },
         { path: '/mentions-legales' },
         { path: '/confidentialite' },
       ],

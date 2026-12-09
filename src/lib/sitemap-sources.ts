@@ -17,6 +17,7 @@ export function staticSitemapUrls(): SitemapUrl[] {
     { path: '/skills', changefreq: 'daily', priority: '0.9', lastmod: day },
     { path: '/commands', changefreq: 'weekly', priority: '0.8', lastmod: day },
     { path: '/collections', changefreq: 'weekly', priority: '0.8', lastmod: day },
+    { path: '/mcp-docs', changefreq: 'monthly', priority: '0.6', lastmod: day },
     ...LEGAL_ROUTES.map((page) => ({
       path: page.path,
       changefreq: 'yearly' as const,

@@ -7,6 +7,9 @@ const DISALLOWED_PATHS = [
   '/catalog/skills/',
 ] as const
 
+/** `/mcp` (JSON-RPC) hors index ; `/mcp-docs` reste crawlable (préfixe plus long). */
+const MCP_RULES = ['Allow: /mcp-docs', 'Disallow: /mcp'] as const
+
 const SEARCH_BOTS = ['Googlebot', 'Google-InspectionTool', 'Bingbot', 'DuckDuckBot'] as const
 
 const BLOCKED_BOTS = [
@@ -31,7 +34,7 @@ const BLOCKED_BOTS = [
 ] as const
 
 function disallowBlock(): string {
-  return DISALLOWED_PATHS.map((path) => `Disallow: ${path}`).join('\n')
+  return [...DISALLOWED_PATHS.map((path) => `Disallow: ${path}`), ...MCP_RULES].join('\n')
 }
 
 /**

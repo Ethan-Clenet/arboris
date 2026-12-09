@@ -100,6 +100,35 @@
       ]
     },
     {
+      "source": "/mcp",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Access-Control-Allow-Methods",
+          "value": "GET, POST, DELETE, OPTIONS"
+        },
+        {
+          "key": "Access-Control-Allow-Headers",
+          "value": "Content-Type, Accept, MCP-Session-Id, MCP-Protocol-Version, Last-Event-ID"
+        },
+        {
+          "key": "Access-Control-Expose-Headers",
+          "value": "MCP-Session-Id, MCP-Protocol-Version"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/cli/(.*)",
       "headers": [
         {

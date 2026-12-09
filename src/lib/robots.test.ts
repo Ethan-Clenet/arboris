@@ -15,6 +15,8 @@ describe('robotsDocument', () => {
     expect(body).toContain('User-agent: Googlebot')
     expect(body).toContain('Allow: /')
     expect(body).toContain('Disallow: /cli/')
+    expect(body).toContain('Allow: /mcp-docs')
+    expect(body).toContain('Disallow: /mcp')
     expect(body).toContain('Disallow: /skills/*__*')
     expect(body).toContain('User-agent: GPTBot')
     expect(body).toContain('User-agent: Bytespider')

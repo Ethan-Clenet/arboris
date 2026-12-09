@@ -192,10 +192,11 @@ export function ConfidentialitePage() {
 
       <LegalSection title="Autres traitements techniques">
         <p>
-          Certaines actions (copie d’un skill, génération d’un ZIP, limitation de débit) sont
-          traitées par le serveur d’{SITE_NAME} sans créer de compte. Le limiteur de débit
-          applicatif fonctionne en mémoire, par type d’action, et ne constitue pas un fichier
-          d’identification des visiteurs.
+          Certaines actions (copie d’un skill, génération d’un ZIP, limitation de débit, endpoint
+          MCP public <code className="font-mono text-[13.5px]">/mcp</code>) sont traitées par le
+          serveur d’{SITE_NAME} sans créer de compte. Le limiteur de débit applicatif fonctionne en
+          mémoire, par type d’action ou adresse IP, et ne constitue pas un fichier d’identification
+          des visiteurs.
         </p>
         <p>
           Les polices et les icônes sont servies depuis le site lui-même. Aucune webfont Google ni
