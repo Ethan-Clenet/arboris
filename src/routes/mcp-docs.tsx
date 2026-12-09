@@ -112,6 +112,13 @@ export function McpDocsPage() {
           <ul className="mt-3 list-disc space-y-1 pl-5">
             <li>Pas d’authentification, pas d’écriture</li>
             <li>Outils : search_skills, recommend_skills, get_skill, list_collections, get_collection</li>
+            <li>
+              Handshake Streamable HTTP : <code className="font-mono text-[13.5px]">initialize</code> renvoie{' '}
+              <code className="font-mono text-[13.5px]">Mcp-Session-Id</code> (mode stateless côté serveur :
+              l’id est accepté puis ignoré). GET = 405 (pas de SSE long). DELETE = 200.{' '}
+              <code className="font-mono text-[13.5px]">notifications/initialized</code> → 202.
+            </li>
+            <li>Protocoles : 2025-06-18 et 2025-03-26</li>
             <li>Limitation de débit simple par IP (en mémoire, par instance)</li>
           </ul>
         </section>
@@ -120,9 +127,14 @@ export function McpDocsPage() {
           <h2 className="mb-2 font-display text-[22px] font-semibold text-[var(--text-1)]">Cursor</h2>
           <p>
             Fichier <code className="font-mono text-[13.5px]">.cursor/mcp.json</code> à la racine du
-            projet (ou dans la config Cursor utilisateur) :
+            projet (ou Settings → MCP). Transport HTTP, sans headers :
           </p>
           <CodeBlock label=".cursor/mcp.json" value={cursorJson} />
+          <p className="mt-3">
+            Recharge MCP dans Cursor après enregistrement. L’URL doit être exactement{' '}
+            <code className="font-mono text-[13.5px]">{mcpUrl}</code> (prod publique). Les previews
+            Vercel protégées (401) ne se chargent pas dans Cursor.
+          </p>
         </section>
 
         <section>
@@ -144,11 +156,14 @@ export function McpDocsPage() {
         <section>
           <h2 className="mb-2 font-display text-[22px] font-semibold text-[var(--text-1)]">Client générique</h2>
           <p>
-            POST JSON-RPC 2.0 sur <code className="font-mono text-[13.5px]">{mcpUrl}</code> avec les
-            en-têtes{' '}
+            POST JSON-RPC 2.0 sur <code className="font-mono text-[13.5px]">{mcpUrl}</code> avec{' '}
             <code className="font-mono text-[13.5px]">Accept: application/json, text/event-stream</code> et{' '}
-            <code className="font-mono text-[13.5px]">Content-Type: application/json</code>. Méthodes
-            utiles : <code className="font-mono text-[13.5px]">initialize</code>,{' '}
+            <code className="font-mono text-[13.5px]">Content-Type: application/json</code>. Après{' '}
+            <code className="font-mono text-[13.5px]">initialize</code>, renvoyer{' '}
+            <code className="font-mono text-[13.5px]">Mcp-Session-Id</code> et{' '}
+            <code className="font-mono text-[13.5px]">MCP-Protocol-Version</code>. Méthodes :{' '}
+            <code className="font-mono text-[13.5px]">initialize</code>,{' '}
+            <code className="font-mono text-[13.5px]">notifications/initialized</code>,{' '}
             <code className="font-mono text-[13.5px]">tools/list</code>,{' '}
             <code className="font-mono text-[13.5px]">tools/call</code>.
           </p>

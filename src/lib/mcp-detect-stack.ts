@@ -1,6 +1,6 @@
 /**
  * Détection de stacks pour recommend_skills.
- * Alias alignés sur `cli/stack-resolve.ts` (même normalisation).
+ * Alias CLI + table deps npm (y compris stacks virtuelles hors catalogue).
  */
 
 export type KnownStack = { id: string; label: string }
@@ -35,13 +35,57 @@ const ALIASES: Record<string, string> = {
   postgresql: 'postgresql',
   mysql: 'mysql',
   prisma: 'prisma',
+  next: 'next',
+  nextjs: 'next',
+  'next-js': 'next',
+  vite: 'vite',
+  tanstack: 'tanstack',
+  drizzle: 'drizzle',
+  supabase: 'supabase',
+  expo: 'expo',
+  vue: 'vue',
+  nuxt: 'nuxt',
+  nuxtjs: 'nuxt',
+  svelte: 'svelte',
+  astro: 'astro',
+  tailwind: 'tailwind',
+  tailwindcss: 'tailwind',
+  shadcn: 'shadcn',
+  vitest: 'vitest',
+  jest: 'jest',
+  playwright: 'playwright',
+  remix: 'remix',
+  nest: 'nestjs',
+  nestjs: 'nestjs',
+  'react-native': 'react-native',
+  reactnative: 'react-native',
 }
 
-/** Paquets npm fréquents → id de stack catalogue. */
+/** Stacks reconnues même si absentes de `catalog.stacks`. */
+const VIRTUAL_STACK_IDS = new Set([
+  'next',
+  'vite',
+  'tanstack',
+  'expo',
+  'vue',
+  'nuxt',
+  'svelte',
+  'astro',
+  'tailwind',
+  'shadcn',
+  'vitest',
+  'jest',
+  'playwright',
+  'remix',
+  'nestjs',
+  'react-native',
+])
+
+/** Paquets npm fréquents → id de stack. */
 const PACKAGE_TO_STACK: Record<string, string> = {
   react: 'react',
   'react-dom': 'react',
-  next: 'react',
+  next: 'next',
   typescript: 'ts',
   '@angular/core': 'angular',
   '@angular/common': 'angular',
@@ -62,6 +106,43 @@ const PACKAGE_TO_STACK: Record<string, string> = {
   '@libsql/client': 'turso',
   duckdb: 'duckdb',
   'drizzle-orm': 'drizzle',
+  vite: 'vite',
+  nuxt: 'nuxt',
+  vue: 'vue',
+  svelte: 'svelte',
+  astro: 'astro',
+  tailwindcss: 'tailwind',
+  vitest: 'vitest',
+  jest: 'jest',
+  playwright: 'playwright',
+  '@playwright/test': 'playwright',
+  expo: 'expo',
+  'react-native': 'react-native',
+  'drizzle-kit': 'drizzle',
+}
+
+const PACKAGE_PREFIX_TO_STACK: Array<{ prefix: string; stack: string }> = [
+  { prefix: '@next/', stack: 'next' },
+  { prefix: '@tanstack/', stack: 'tanstack' },
+  { prefix: '@vitejs/', stack: 'vite' },
+  { prefix: '@supabase/', stack: 'supabase' },
+  { prefix: '@prisma/', stack: 'prisma' },
+  { prefix: '@expo/', stack: 'expo' },
+  { prefix: '@playwright/', stack: 'playwright' },
+  { prefix: '@nestjs/', stack: 'nestjs' },
+  { prefix: '@vue/', stack: 'vue' },
+  { prefix: '@nuxt/', stack: 'nuxt' },
+  { prefix: '@sveltejs/', stack: 'svelte' },
+  { prefix: '@astrojs/', stack: 'astro' },
+  { prefix: '@remix-run/', stack: 'remix' },
+  { prefix: '@shadcn/', stack: 'shadcn' },
+  { prefix: '@tailwindcss/', stack: 'tailwind' },
+]
+
+const STACK_IMPLIES: Record<string, string[]> = {
+  next: ['react'],
+  nuxt: ['vue'],
+  expo: ['react-native'],
 }
 
 function normalizeStackInput(input: string): string {
@@ -77,15 +158,29 @@ function knownIds(known: KnownStack[]): Set<string> {
   return new Set(known.map((stack) => stack.id))
 }
 
+function isAllowedStack(id: string, ids: Set<string>): boolean {
+  return ids.has(id) || VIRTUAL_STACK_IDS.has(id)
+}
+
 function resolveOne(token: string, known: KnownStack[]): string | null {
   const ids = knownIds(known)
   const normalized = normalizeStackInput(token)
   if (!normalized) return null
   const alias = ALIASES[normalized]
-  if (alias && ids.has(alias)) return alias
-  if (ids.has(normalized)) return normalized
+  if (alias && isAllowedStack(alias, ids)) return alias
+  if (isAllowedStack(normalized, ids)) return normalized
   const byLabel = known.find((stack) => normalizeStackInput(stack.label) === normalized)
-  return byLabel && ids.has(byLabel.id) ? byLabel.id : null
+  return byLabel && isAllowedStack(byLabel.id, ids) ? byLabel.id : null
+}
+
+function stackFromPackageName(name: string, known: KnownStack[]): string | null {
+  const mapped = PACKAGE_TO_STACK[name]
+  if (mapped) return resolveOne(mapped, known) ?? (VIRTUAL_STACK_IDS.has(mapped) ? mapped : null)
+  for (const { prefix, stack } of PACKAGE_PREFIX_TO_STACK) {
+    if (name.startsWith(prefix)) return stack
+  }
+  const scoped = name.startsWith('@') ? name.slice(name.indexOf('/') + 1) : name
+  return resolveOne(scoped, known)
 }
 
 function pushUnique(out: string[], id: string): void {
@@ -124,10 +219,8 @@ export function detectStacks(input: DetectStacksInput, known: KnownStack[]): str
     const names = parsePackageNames(input.packageJson)
     if (names) {
       for (const name of names) {
-        const mapped = PACKAGE_TO_STACK[name]
-        if (mapped && ids.has(mapped)) pushUnique(found, mapped)
-        const resolved = resolveOne(name.startsWith('@') ? name.slice(name.indexOf('/') + 1) : name, known)
-        if (resolved) pushUnique(found, resolved)
+        const mapped = stackFromPackageName(name, known)
+        if (mapped && isAllowedStack(mapped, ids)) pushUnique(found, mapped)
       }
     }
   }
@@ -136,6 +229,12 @@ export function detectStacks(input: DetectStacksInput, known: KnownStack[]): str
     for (const token of tokensFromStackText(input.stack)) {
       const resolved = resolveOne(token, known)
       if (resolved) pushUnique(found, resolved)
+    }
+  }
+
+  for (const id of [...found]) {
+    for (const implied of STACK_IMPLIES[id] ?? []) {
+      if (isAllowedStack(implied, ids)) pushUnique(found, implied)
     }
   }
 

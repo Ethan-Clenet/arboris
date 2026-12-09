@@ -54,6 +54,35 @@ function mcpPreflightResponse(): Response {
   return new Response(null, { status: 204, headers: { ...CORS, 'Cache-Control': 'no-store' } })
 }
 
+function isInitializePayload(payload: unknown): boolean {
+  if (!payload || typeof payload !== 'object') return false
+  return (payload as { method?: unknown }).method === 'initialize'
+}
+
+function withSessionHeader(response: Response, sessionId: string | undefined): Response {
+  if (!sessionId) return response
+  const headers = new Headers(response.headers)
+  headers.set('Mcp-Session-Id', sessionId)
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
+
+function mcpGetNotSupported(): Response {
+  return withCors(
+    new Response(null, {
+      status: 405,
+      headers: { Allow: 'POST, DELETE, OPTIONS', 'Cache-Control': 'no-store' },
+    }),
+  )
+}
+
+function mcpDeleteOk(): Response {
+  return withCors(new Response(null, { status: 200, headers: { 'Cache-Control': 'no-store' } }))
+}
+
 function mcpCatalogFetchHeaders(request: Request): HeadersInit | undefined {
   const headers: Record<string, string> = {}
   const cookie = request.headers.get('cookie')
@@ -95,9 +124,14 @@ function createArborisMcpServer(fetchHeaders?: HeadersInit): McpServer {
       description:
         'Recommend catalog skills from a stack name (CLI aliases: react, ts, node.js…) or a pasted package.json. Read-only.',
       inputSchema: {
-        stack: z.string().optional().describe('Stack name or id (react, TypeScript, node.js, postgres…)'),
+        stack: z.string().optional().describe('Stack name or id (next, next.js, react, TypeScript…)'),
         packageJson: z.string().optional().describe('Raw package.json text to detect dependencies'),
         limit: z.number().int().min(1).max(20).optional().describe('Max hits (default 8, max 20)'),
+        includeEssentials: z
+          .boolean()
+          .optional()
+          .describe('Include economie-de-tokens + methode-dev-agentique (+ ship-safely) in essentials (default true)'),
+        includeCommands: z.boolean().optional().describe('Also return command ids from matching packs'),
       },
       annotations: readOnly,
     },
@@ -156,6 +190,8 @@ export async function handleMcpRequest(
   opts: HandleMcpOptions = {},
 ): Promise<Response> {
   if (request.method === 'OPTIONS') return mcpPreflightResponse()
+  if (request.method === 'GET') return mcpGetNotSupported()
+  if (request.method === 'DELETE') return mcpDeleteOk()
 
   const rateLimit = opts.rateLimit ?? MCP_RATE_LIMIT
   try {
@@ -176,6 +212,16 @@ export async function handleMcpRequest(
     throw err
   }
 
+  let initSessionId: string | undefined
+  if (request.method === 'POST') {
+    try {
+      const peek: unknown = await request.clone().json()
+      if (isInitializePayload(peek)) initSessionId = crypto.randomUUID()
+    } catch {
+      // le transport parse le body ; un JSON invalide y produit l’erreur protocolaire
+    }
+  }
+
   const server = createArborisMcpServer(mcpCatalogFetchHeaders(request))
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -184,7 +230,7 @@ export async function handleMcpRequest(
   try {
     await server.connect(transport)
     const response = await transport.handleRequest(request)
-    return withCors(response)
+    return withCors(withSessionHeader(response, initSessionId))
   } finally {
     await transport.close().catch(() => undefined)
     await server.close().catch(() => undefined)
