@@ -169,6 +169,15 @@ describe('handleMcpRequest', () => {
     expect(skillPayload.license).toBe('MIT')
     expect(skillPayload.skillMd).toContain('# Gateguard')
 
+    vi.mocked(loadSkillMarkdown).mockResolvedValueOnce(null)
+    const generated = await rpcResult('tools/call', {
+      name: 'get_skill',
+      arguments: { id: 'gateguard' },
+    })
+    const generatedPayload = JSON.parse(generated?.content?.[0]?.text ?? '{}') as { skillMd: string }
+    expect(generatedPayload.skillMd).toContain('name: gateguard')
+    expect(generatedPayload.skillMd).not.toMatch(/<!DOCTYPE html/i)
+
     const cols = await rpcResult('tools/call', { name: 'list_collections', arguments: {} })
     const colsPayload = JSON.parse(cols?.content?.[0]?.text ?? '{}') as {
       collections: Array<{ id: string }>

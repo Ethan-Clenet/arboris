@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
+import { buildSkillMarkdown } from '#/lib/catalog'
 import {
   buildGetSkillResult,
   getCollection,
@@ -53,7 +54,16 @@ function mcpPreflightResponse(): Response {
   return new Response(null, { status: 204, headers: { ...CORS, 'Cache-Control': 'no-store' } })
 }
 
-function createArborisMcpServer(): McpServer {
+function mcpCatalogFetchHeaders(request: Request): HeadersInit | undefined {
+  const headers: Record<string, string> = {}
+  const cookie = request.headers.get('cookie')
+  if (cookie) headers.cookie = cookie
+  const bypass = request.headers.get('x-vercel-protection-bypass')
+  if (bypass) headers['x-vercel-protection-bypass'] = bypass
+  return Object.keys(headers).length ? headers : undefined
+}
+
+function createArborisMcpServer(fetchHeaders?: HeadersInit): McpServer {
   const server = new McpServer(
     { name: 'arboris', version: '1.0.0' },
     { capabilities: { tools: {} } },
@@ -107,7 +117,8 @@ function createArborisMcpServer(): McpServer {
     },
     async ({ id }) => {
       const skill = await loadSkill(id)
-      const skillMd = skill ? await loadSkillMarkdown(id) : null
+      const staticMd = skill ? await loadSkillMarkdown(id, { fetchHeaders }) : null
+      const skillMd = staticMd ?? (skill ? buildSkillMarkdown(skill, 'fr') : null)
       const source = skill ? resolveSkillGithubUrl(id) : null
       return jsonText(buildGetSkillResult({ skill, skillMd, source, id }))
     },
@@ -165,7 +176,7 @@ export async function handleMcpRequest(
     throw err
   }
 
-  const server = createArborisMcpServer()
+  const server = createArborisMcpServer(mcpCatalogFetchHeaders(request))
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
