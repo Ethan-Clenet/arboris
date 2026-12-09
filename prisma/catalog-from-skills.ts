@@ -269,7 +269,7 @@ function inferCategory(id: string, description: string): CategorySeed['id'] {
     return 'agents'
   }
   if (slug === 'email-ops') return 'ops'
-  if (slug === 'ui-demo') return 'frontend'
+  if (slug === 'ui-demo' || slug === 'unslop') return 'frontend'
   if (slug === 'ponytail' || slug === 'caveman' || slug === 'i-have-adhd') return 'agents'
   if (/cisco-ios/.test(slug)) return 'ops'
   if (/^n8n-/.test(slug) || slug === 'n8n') return 'ops'

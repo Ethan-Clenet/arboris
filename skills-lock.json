@@ -147,6 +147,13 @@
       "skillPath": "skills/i-have-adhd/SKILL.md",
       "commit": "a4335cffce3664fbbd2731f6f7f376972641a3d8",
       "computedHash": "c66d4e6b716873905ec7df30b0aa7cdbc3302dacc7376f2d8868e5b0098526eb"
+    },
+    "unslop": {
+      "source": "heydamir/unslop",
+      "sourceType": "github",
+      "skillPath": "skills/unslop/SKILL.md",
+      "commit": "8091f22aaf303843caf45528541f746b4767e3de",
+      "computedHash": "e35a6279d87cc941493179e1b60973166d57037facce53564248eb68a19c2ca1"
     }
   }
 }

@@ -161,6 +161,17 @@ describe('COLLECTIONS', () => {
     expect(COLLECTIONS).toHaveLength(29)
   })
 
+  it('embarque unslop dans UX / UI Pro, pas dans Économie de tokens', () => {
+    const pack = COLLECTIONS.find((c) => c.id === 'ux-ui-pro')
+    expect(pack?.kind).toBe('pack')
+    expect(pack?.labelFr).toBe('UX / UI Pro')
+    expect(pack?.skillIds[0]).toBe('unslop')
+    expect(pack?.briefFr).toMatch(/unslop/)
+    expect(pack?.briefFr).toMatch(/CC BY 4\.0/)
+    expect(findCollectionSeed('ux-ui-pro')?.id).toBe('ux-ui-pro')
+    expect(COLLECTIONS.find((c) => c.id === 'economie-de-tokens')?.skillIds).not.toContain('unslop')
+  })
+
   it('embarque le pack Économie de tokens (Ponytail + Caveman + i-have-adhd)', () => {
     const pack = COLLECTIONS.find((c) => c.id === 'economie-de-tokens')
     expect(pack?.kind).toBe('pack')

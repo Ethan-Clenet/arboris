@@ -130,7 +130,44 @@ function publisherForSource(source) {
   if (source === 'DietrichGebert/ponytail') return 'DietrichGebert'
   if (source === 'JuliusBrussee/caveman') return 'JuliusBrussee'
   if (source === 'ayghri/i-have-adhd') return 'ayghri'
+  if (source === 'heydamir/unslop') return 'heydamir'
   return null
+}
+
+/** Attribution CC BY 4.0 réappliquée à chaque sync (auteur + source + licence). */
+const CC_BY_ATTRIBUTION = {
+  'heydamir/unslop': {
+    author: 'Damir Sokolovsky',
+    authorUrl: 'https://github.com/heydamir',
+    sourceUrl: 'https://github.com/heydamir/unslop',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+  },
+}
+
+const CC_BY_MARKER = '<!-- arboris-attribution:cc-by-4.0 -->'
+
+function applyCcByAttribution(destDir, source) {
+  const spec = CC_BY_ATTRIBUTION[source]
+  if (!spec) return
+  const skillPath = join(destDir, 'SKILL.md')
+  if (!existsSync(skillPath)) return
+  let text = readFileSync(skillPath, 'utf-8')
+  if (text.includes(CC_BY_MARKER)) return
+  const block = [
+    CC_BY_MARKER,
+    `**Attribution (CC BY 4.0)** — Auteur : [${spec.author}](${spec.authorUrl}).`,
+    `Source : [${source}](${spec.sourceUrl}).`,
+    `Licence : [CC BY 4.0](${spec.licenseUrl}).`,
+    '',
+  ].join('\n')
+  const heading = text.match(/^# .+$/m)
+  if (heading && heading.index !== undefined) {
+    const at = heading.index + heading[0].length
+    text = `${text.slice(0, at)}\n\n${block}${text.slice(at).replace(/^\n+/, '\n')}`
+  } else {
+    text = `${text.trimEnd()}\n\n${block}`
+  }
+  writeFileSync(skillPath, text)
 }
 
 function readHeadSha(workdir) {
@@ -171,6 +208,8 @@ async function syncOne(id, entry, scratch, dryRun) {
     const publisher = publisherForSource(entry.source)
     applyPublisherOrigin(join(AGENTS_DIR, id), publisher)
     applyPublisherOrigin(join(PRISMA_DIR, id), publisher)
+    applyCcByAttribution(join(AGENTS_DIR, id), entry.source)
+    applyCcByAttribution(join(PRISMA_DIR, id), entry.source)
   }
 
   const hashSource = dryRun ? join(PRISMA_DIR, id) : join(AGENTS_DIR, id)

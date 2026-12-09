@@ -511,11 +511,12 @@ export const COLLECTIONS: CollectionSeed[] = [
     labelFr: 'UX / UI Pro',
     labelEn: 'UX / UI Pro',
     briefFr:
-      'Design intelligence NextLevelBuilder (UI/UX Pro Max) : styles UI, design system, brand, slides, banners et styling — pack UX/UI prêt pour ton agent.',
+      'Design intelligence NextLevelBuilder (UI/UX Pro Max) : styles UI, design system, brand, slides, banners et styling. Plus unslop (Damir Sokolovsky, CC BY 4.0) : enlever le look IA d’une interface.',
     briefEn:
-      'NextLevelBuilder design intelligence (UI/UX Pro Max): UI styles, design system, brand, slides, banners and styling — a UX/UI pack ready for your agent.',
+      'NextLevelBuilder design intelligence (UI/UX Pro Max): UI styles, design system, brand, slides, banners and styling. Plus unslop (Damir Sokolovsky, CC BY 4.0): strip the AI look from an interface.',
     kind: 'pack',
     skillIds: [
+      'unslop',
       'ui-ux-pro-max__nextlevelbuilder-ui-ux-pro-max-skill__claude-skills-fa8b0c2ef9a4',
       'design__nextlevelbuilder-ui-ux-pro-max-skill__claude-skills-c488ca8fe826',
       'design-system__nextlevelbuilder-ui-ux-pro-max-skill__claude-skills-f0b90bc5992f',

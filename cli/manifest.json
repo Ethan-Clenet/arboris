@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T00:03:05.867Z",
+  "generatedAt": "2026-12-09T00:06:30.297Z",
   "stacks": [
     {
       "id": "node",
@@ -2353,6 +2353,7 @@
     "uncloud",
     "unified-notifications-ops",
     "unreal-mcp__nousresearch-hermes-agent__optional-skills-creative-80f86ccb1d74",
+    "unslop",
     "unsloth__nousresearch-hermes-agent__optional-skills-mlops-training-c35f4ece12cd",
     "update-agent-docs__dotnet-dotnet__src-roslyn-github-skills-b20444809fc9",
     "update-allowed-tools__vinta-hal-9000__skills-feb2bfc40dca",
@@ -2834,6 +2835,7 @@
       "troubleshoot__microsoft-vscode__extensions-copilot-assets-prompts-skills-d3f1fd276a88",
       "turnstile-spin",
       "ui-demo",
+      "unslop",
       "update-matrix__ansible-tox-ansible__agents-skills-bea355bc7010",
       "update-supported-os__dotnet-core__github-skills-ea309f14450d",
       "upgrade-alchemy-effect__prisma-composer__skills-contrib-21928e393341",
@@ -3508,6 +3510,7 @@
       "typescript-dependencies-upgrade__microsoft-upgrade-agent-plugins__plugins-upgrade-agent-extenders-upgrade-typescript-upgrade-skills-00dae2b606a2",
       "ui-styling__nextlevelbuilder-ui-ux-pro-max-skill__claude-skills-2b213cb6cb18",
       "ui-ux-pro-max__nextlevelbuilder-ui-ux-pro-max-skill__claude-skills-fa8b0c2ef9a4",
+      "unslop",
       "update-and-animate-charts__tanstack-charts__packages-charts-core-skills-d14c529492b8",
       "upgrading-react-native-storybook__storybookjs-react-native__skills-3452de7b81dc",
       "vercel-composition-patterns",
@@ -4221,7 +4224,8 @@
       "stitch-taste-design",
       "stripe-projects__nousresearch-hermes-agent__optional-skills-payments-f240cd853fd4",
       "tanstack-ai__tanstack-ai__skills-30b57310939f",
-      "taste"
+      "taste",
+      "unslop"
     ],
     "turso": [
       "prisma-database-setup-sqlite__prisma-cursor-plugin__skills-462b19890dd1",
@@ -6711,6 +6715,9 @@
     ],
     "Ollama": [
       "release-notes__ollama-ollama__agent-testdata-import-614b9c6e9372"
+    ],
+    "heydamir": [
+      "unslop"
     ],
     "Yunt": [
       "yunt-docker-compose",
