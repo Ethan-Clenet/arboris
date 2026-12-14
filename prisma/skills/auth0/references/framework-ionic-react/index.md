@@ -11,7 +11,7 @@ Add Auth0 authentication to Ionic React applications using Capacitor. This skill
 - Auth0 account and tenant
 - For iOS: Xcode 14+ and CocoaPods
 - For Android: Android Studio with API level 21+
-- Auth0 CLI — `brew install auth0/auth0-cli/auth0`
+- Auth0 CLI — `brew install auth0`
 
 ## When NOT to Use
 
@@ -190,7 +190,9 @@ All of this lives in the one `auth0` skill — just describe what you need (e.g.
 
 ## References
 
-- [Auth0 Ionic React Quickstart](https://auth0.com/docs/quickstart/native/ionic-react/interactive)
+Run `auth0 docs search "ionic react"` for the latest Auth0 docs on this topic.
+
+- [Auth0 Ionic React Quickstart](https://auth0.com/docs/quickstart/native/ionic-react)
 - [Auth0 React SDK GitHub](https://github.com/auth0/auth0-react)
 - [Auth0 React SDK API Reference](https://auth0.github.io/auth0-react/)
 - [Ionic React Capacitor Sample App](https://github.com/auth0-samples/auth0-ionic-samples/tree/main/react)
@@ -814,7 +816,7 @@ const App: React.FC = () => {
 | `consent_required` | User hasn't consented to requested scopes | Re-trigger login with `prompt: 'consent'` |
 | `invalid_grant` | Refresh token expired or revoked | Clear session and re-authenticate |
 | `access_denied` | User denied consent or rule blocked access | Check Auth0 Actions/Rules for blocks |
-| `mfa_required` | MFA is required for the user | Handle MFA enrollment flow |
+| `mfa_required` | MFA is required for the user | See the feature:mfa reference |
 
 ## Testing Patterns
 
@@ -862,11 +864,11 @@ npx cap open android  # Build and run on device from Android Studio
 
 > **Agent instruction:** Run these pre-flight checks before creating the Auth0 application. Do NOT run `auth0 login` from the agent — it is interactive and will hang.
 >
-> 1. **Check Auth0 CLI**: `command -v auth0`. If missing, install it: `brew install auth0/auth0-cli/auth0`.
-> 2. **Check Auth0 login**: `auth0 tenants list --csv --no-input 2>&1`. If it fails or returns empty:
+> 1. **Check Auth0 CLI**: `command -v auth0`. If missing, install it: `brew install auth0`.
+> 2. **Check Auth0 login**: `AUTH0_DOMAIN=$(auth0 tenants list --json-compact | jq -r '.[] | select(.active) | .name')`. If it fails or returns empty:
 >    - Tell the user: _"Please run `auth0 login` in your terminal and let me know when done."_
 >    - Wait for confirmation, then re-run the check. Retry up to 3 times before treating as a persistent failure.
-> 3. **Confirm active tenant**: Parse the `→` line from the CSV output. Tell the user: _"Your active Auth0 tenant is: `<domain>`. Is this correct?"_
+> 3. **Confirm active tenant**: The output of step 2 is the active tenant domain. Tell the user: _"Your active Auth0 tenant is: `<domain>`. Is this correct?"_
 >    - If no, ask the user to run `auth0 tenants use <tenant-domain>`, then re-run step 2.
 >
 > Once confirmed, run the following steps:
@@ -879,7 +881,7 @@ npx cap open android  # Build and run on device from Android Studio
 > auth0 apps create \
 >   --name "APP_NAME" \
 >   --type native \
->   --auth-method None \
+>   --auth-method none \
 >   --callbacks "PACKAGE_ID://DOMAIN/capacitor/PACKAGE_ID/callback" \
 >   --logout-urls "PACKAGE_ID://DOMAIN/capacitor/PACKAGE_ID/callback" \
 >   --origins "capacitor://localhost,http://localhost" \

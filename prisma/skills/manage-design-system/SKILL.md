@@ -1,6 +1,4 @@
 ---
-metadata:
-  origin: Stitch
 name: manage-design-system
 description: >-
   Manage design systems in Stitch using MCP tools. Includes retrieval of assets,
@@ -11,6 +9,8 @@ allowed-tools:
   - "Read"
   - "Write"
   - "web_fetch"
+metadata:
+  origin: Stitch
 ---
 
 # Design-System
@@ -39,11 +39,11 @@ To analyze a Stitch project, retrieve its metadata and assets using Stitch MCP:
 
 ### V2 (`/mcp/v2`)
 
-1. **Project lookup**: Call `project_list` to find the target `project_id`.
-2. **Canvas lookup**: Call `canvas_list` (`project_id`) to find `DESIGN.md`
+1. **Project lookup**: Call `project_list` to find the target `projectId`.
+2. **Canvas lookup**: Call `canvas_list` (`projectId`) to find `DESIGN.md`
    (`sourceType: "DESIGN_SYSTEM"`) and representative `SCREEN` nodes with their
    `sourceUri` file paths.
-3. **Batch file read**: Call `file_get` with `project_id` and
+3. **Batch file read**: Call `file_get` with `projectId` and
    `paths: [node.sourceUri, ...]` to read raw HTML and/or `DESIGN.md` in one
    call.
 
@@ -90,11 +90,11 @@ design system in Stitch.
 
 ### V2 (`/mcp/v2`)
 
-1. **Save `DESIGN.md`**: Call `file_save` with `project_id` and
-   `files: [{path: "DESIGN.md", content: "<DESIGN.md text>", mime_type: "text/markdown"}]`.
+1. **Save `DESIGN.md`**: Call `file_save` with `projectId` and
+   `files: [{path: "DESIGN.md", content: "<DESIGN.md text>", mimeType: "text/markdown"}]`.
 2. **Place on Canvas (first time only)**: If `canvas_list` does not already
-   have a node for `DESIGN.md`, call `canvas_add` with `project_id`,
-   `source_uri: "DESIGN.md"`, `source_type: "DESIGN_SYSTEM"`, and
+   have a node for `DESIGN.md`, call `canvas_add` with `projectId`,
+   `sourceUri: "DESIGN.md"`, `sourceType: "DESIGN_SYSTEM"`, and
    `title: "Design System"`. Updating `DESIGN.md` later via `file_save` updates
    its canvas node automatically.
 
@@ -131,15 +131,15 @@ need to repeat them in generation prompts.
 
 ### V2 (`/mcp/v2`)
 
-Call `conversation_send_message` with `canvas_node_ids` set to the target screen
-node ID(s) (from `canvas_list`) and `context_paths: ["DESIGN.md"]` (or the
-`DESIGN_SYSTEM` node ID in `canvas_node_ids`):
+Call `conversation_send_message` with `canvasNodeIds` set to the target screen
+node ID(s) (from `canvas_list`) and `contextPaths: ["DESIGN.md"]` (or the
+`DESIGN_SYSTEM` node ID in `canvasNodeIds`):
 
 ```json
 {
-  "project_id": "...",
-  "canvas_node_ids": ["<screen-node-id>"],
-  "context_paths": ["DESIGN.md"],
+  "projectId": "...",
+  "canvasNodeIds": ["<screen-node-id>"],
+  "contextPaths": ["DESIGN.md"],
   "text": "Apply the attached DESIGN.md design system consistently to the selected screen(s)."
 }
 ```

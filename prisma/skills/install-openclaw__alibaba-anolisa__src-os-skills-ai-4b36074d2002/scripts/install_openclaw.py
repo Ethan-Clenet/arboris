@@ -13,13 +13,14 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 
-DEFAULT_CONFIG_PATH = Path("~/.openclaw/openclaw.json").expanduser()
+DEFAULT_CONFIG_PATH = Path("~/.openclaw/openclaw.json")
 
 # OpenClaw reads its configuration override from this variable; the installer
 # stamps it into every child command so the children use the selected config.
@@ -584,17 +585,67 @@ def preflight_model_call(args, metadata):
 def restrict_to_owner(path):
     """Best-effort owner-only mode for a credential file.
 
-    Everything this installer writes under the OpenClaw state directory can hold
-    a cleartext API key or an operator token. A plain open()/write_bytes()
-    inherits the caller's umask (0644 under the default 022), and os.replace()
-    publishes the temp inode's mode, so the mode has to be pinned on the temp
-    file before the replace. Filesystems without POSIX modes must not fail the
-    install, hence the swallowed OSError.
+    Filesystems without POSIX modes must not fail the install, hence the
+    swallowed OSError.
     """
     try:
         os.chmod(path, 0o600)
     except OSError:
         pass
+
+
+def _write_private_file(target_path, mode, writer):
+    """Atomically publish a private (0600-from-creation) file via mkstemp + replace.
+
+    Everything this installer writes under the OpenClaw state directory can hold
+    a cleartext API key or an operator token. Creating the staging inode via
+    ``tempfile.mkstemp`` (``O_CREAT | O_EXCL | 0600``) avoids both a pre-chmod
+    world-readable window and following/clobbering a predictable ``<name>.tmp``
+    file or symlink, and ``os.replace`` atomically swaps the target (or replaces
+    a symlinked backup path instead of writing secrets through it).
+    """
+    target = Path(target_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd = None
+    staging = None
+    try:
+        fd, staging = tempfile.mkstemp(
+            dir=str(target.parent),
+            prefix=f".{target.name}.",
+            suffix=".tmp",
+        )
+        open_kwargs = {"encoding": "utf-8"} if "b" not in mode else {}
+        with os.fdopen(fd, mode, **open_kwargs) as fh:
+            fd = None
+            writer(fh)
+        os.replace(staging, target)
+        staging = None
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        if staging is not None:
+            try:
+                os.unlink(staging)
+            except OSError:
+                pass
+
+
+def write_private_bytes(target_path, payload):
+    """Atomically write ``payload`` bytes to ``target_path`` with mode 0600."""
+    _write_private_file(target_path, "wb", lambda fh: fh.write(payload))
+
+
+def write_private_json(target_path, data):
+    """Atomically serialize ``data`` as UTF-8 JSON to ``target_path`` with mode 0600."""
+
+    def _dump(fh):
+        json.dump(data, fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+
+    _write_private_file(target_path, "w", _dump)
 
 
 def apply_config(config, config_path, *, dry_run=False):
@@ -606,10 +657,11 @@ def apply_config(config, config_path, *, dry_run=False):
         return
 
     existing = {}
+    raw_existing = None
     if config_path.exists():
         try:
-            with config_path.open("r", encoding="utf-8") as fh:
-                existing = json.load(fh)
+            raw_existing = config_path.read_bytes()
+            existing = json.loads(raw_existing.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise SystemExit(f"Invalid JSON in {config_path}: {exc}") from exc
         if not isinstance(existing, dict):
@@ -627,20 +679,12 @@ def apply_config(config, config_path, *, dry_run=False):
     merged = merge_plugin_allow(existing, merged)
 
     config_path.parent.mkdir(parents=True, exist_ok=True)
-    if config_path.exists():
+    if raw_existing is not None:
         backup_path = config_path.with_name(config_path.name + ".bak")
-        backup_path.write_bytes(config_path.read_bytes())
         # The backup keeps the previous API key in cleartext.
-        restrict_to_owner(backup_path)
+        write_private_bytes(backup_path, raw_existing)
 
-    tmp_path = config_path.with_name(config_path.name + ".tmp")
-    with tmp_path.open("w", encoding="utf-8") as fh:
-        # Pin the mode before the first secret byte lands; os.replace() then
-        # publishes this inode, so a re-run cannot downgrade a hardened config.
-        restrict_to_owner(tmp_path)
-        json.dump(merged, fh, indent=2, ensure_ascii=False)
-        fh.write("\n")
-    os.replace(tmp_path, config_path)
+    write_private_json(config_path, merged)
 
     for key in config:
         print(f"  [OK] {key}")
@@ -654,7 +698,32 @@ def resolved_config_path(args):
     ``~`` is expanded but the spelling is otherwise kept as given, so a symlinked
     config path stays the path the user selected and matches what apply_config writes.
     """
-    return Path(args.config).expanduser()
+    return expand_config_path(args.config)
+
+
+def expand_config_path(value):
+    """Expand a current-user ``~`` path, preferring an absolute ``HOME``.
+
+    Since Python 3.8, ``os.path.expanduser`` on Windows does not consult
+    ``HOME``. It uses ``USERPROFILE``, then ``HOMEDRIVE`` + ``HOMEPATH``.
+    An isolated absolute ``HOME`` would otherwise be ignored, and this
+    installer would write OpenClaw files into the interactive profile.
+    A missing or relative ``HOME``, and any ``~other`` path, keep that
+    platform result.
+    """
+    text = os.fspath(value)
+    home = os.environ.get("HOME", "")
+    home_path = Path(home)
+    if home and home_path.is_absolute() and _is_current_user_tilde(text):
+        relative = text[2:].replace("\\", "/").lstrip("/")
+        if not relative:
+            return home_path
+        return home_path.joinpath(*relative.split("/"))
+    return Path(os.path.expanduser(text))
+
+
+def _is_current_user_tilde(text):
+    return text == "~" or (len(text) > 1 and text[0] == "~" and text[1] in "/\\")
 
 
 def openclaw_env(args, *, base=None):
@@ -816,6 +885,15 @@ def dependency_precheck(args):
 
     if args.skip_install_openclaw:
         print("  install_openclaw=skipped")
+        if (
+            not args.dry_run
+            and (not args.skip_gateway or args.install_dingtalk_plugin)
+            and not command_exists("openclaw")
+        ):
+            issues.append(
+                "OpenClaw is required for Gateway or DingTalk plugin setup, "
+                "but --skip-install-openclaw was passed and no CLI was found."
+            )
     else:
         if node_ok and npm_ok:
             print("  node_npm=ok")
@@ -992,12 +1070,23 @@ def tail_file(path, max_bytes=4000):
 
 
 def gateway_port_listeners(args):
-    pids = []
+    current_pid = os.getpid()
+
+    def _parse_pids(stdout):
+        parsed = []
+        for token in (stdout or "").split():
+            if not (token.isascii() and token.isdigit()):
+                continue
+            pid_num = int(token)
+            if pid_num <= 0 or pid_num == current_pid:
+                continue
+            pid = str(pid_num)
+            if pid not in parsed:
+                parsed.append(pid)
+        return parsed
+
     fuser = find_command("fuser")
-    if fuser:
-        fuser_cmd = [fuser, "-v", "-n", "tcp", str(args.gateway_port)]
-    else:
-        fuser_cmd = []
+    fuser_cmd = [fuser, "-n", "tcp", str(args.gateway_port)] if fuser else []
     try:
         result = (
             run_command(
@@ -1009,17 +1098,13 @@ def gateway_port_listeners(args):
             if fuser_cmd
             else None
         )
-    except FileNotFoundError:
+    except (FileNotFoundError, subprocess.TimeoutExpired):
         result = None
 
-    output = ""
     if result is not None:
-        output = (result.stdout or "") + (result.stderr or "")
-    for token in output.split():
-        if token.isdigit() and token not in pids:
-            pids.append(token)
-    if pids:
-        return pids
+        pids = _parse_pids(result.stdout)
+        if pids:
+            return pids
 
     lsof = find_command("lsof")
     if not lsof:
@@ -1037,10 +1122,7 @@ def gateway_port_listeners(args):
         )
     except (FileNotFoundError, subprocess.TimeoutExpired):
         return []
-    for token in ((result.stdout or "") + (result.stderr or "")).split():
-        if token.isdigit() and token not in pids:
-            pids.append(token)
-    return pids
+    return _parse_pids(result.stdout)
 
 
 def process_command(pid):
@@ -1065,11 +1147,24 @@ def clear_openclaw_gateway_port(args):
     if not pids:
         return
 
+    openclaw_listeners = []
     non_openclaw = []
     for pid in pids:
         command = process_command(pid)
+        if not command:
+            try:
+                os.kill(int(pid), 0)
+            except ProcessLookupError:
+                continue
+            except PermissionError as exc:
+                raise SystemExit(
+                    f"Cannot inspect or stop listener pid {pid} on port {args.gateway_port}: {exc}. "
+                    "Stop that process with sufficient privileges or rerun with --gateway-port to choose another port."
+                ) from exc
         if "openclaw" not in command.lower():
             non_openclaw.append((pid, command or "unknown"))
+        else:
+            openclaw_listeners.append((pid, command))
 
     if non_openclaw:
         print(f"Port {args.gateway_port} is already in use by a non-OpenClaw process:")
@@ -1079,8 +1174,11 @@ def clear_openclaw_gateway_port(args):
             "Stop that process or rerun with --gateway-port to choose another port."
         )
 
-    for pid in pids:
-        command = process_command(pid)
+    if not openclaw_listeners:
+        return
+
+    stopped_any = False
+    for pid, command in openclaw_listeners:
         print(f"  # stopping stale OpenClaw listener pid {pid}: {command}")
         try:
             os.kill(int(pid), 15)
@@ -1091,7 +1189,10 @@ def clear_openclaw_gateway_port(args):
                 f"Cannot stop stale OpenClaw listener pid {pid} on port {args.gateway_port}: {exc}. "
                 "Stop that process with sufficient privileges or rerun with --gateway-port to choose another port."
             ) from exc
-    time.sleep(1)
+        else:
+            stopped_any = True
+    if stopped_any:
+        time.sleep(1)
 
 
 def print_gateway_logs(args):
@@ -1109,7 +1210,7 @@ def print_gateway_logs(args):
     except (FileNotFoundError, subprocess.TimeoutExpired):
         pass
 
-    log_path = Path(args.gateway_log).expanduser()
+    log_path = expand_config_path(args.gateway_log)
     if log_path.exists():
         print(tail_file(log_path))
 
@@ -1229,14 +1330,9 @@ def clear_read_only_operator_pairings(args):
             changed = True
 
     if changed:
-        tmp_path = path.with_name(path.name + ".tmp")
-        with tmp_path.open("w", encoding="utf-8") as fh:
-            # A retained pairing entry carries its operator token: pin the mode
-            # before writing, exactly like the device-auth rewrite below.
-            restrict_to_owner(tmp_path)
-            json.dump(data, fh, indent=2, ensure_ascii=False)
-            fh.write("\n")
-        os.replace(tmp_path, path)
+        # A retained pairing entry carries its operator token: stage private
+        # from creation and publish atomically.
+        write_private_json(path, data)
         print(f"  cleared read-only operator pairing: {path}")
 
 
@@ -1264,12 +1360,15 @@ def clear_cached_operator_device_auth(args):
     if not path.exists():
         return
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        raw = path.read_bytes()
+    except OSError:
+        return
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
         backup = path.with_name(path.name + ".bak")
-        backup.write_bytes(path.read_bytes())
         # The unreadable-but-retained bytes still carry the operator tokens.
-        restrict_to_owner(backup)
+        write_private_bytes(backup, raw)
         path.unlink()
         print(f"  cleared unreadable cached device auth: {path}")
         return
@@ -1284,13 +1383,8 @@ def clear_cached_operator_device_auth(args):
         return
 
     if changed:
-        tmp_path = path.with_name(path.name + ".tmp")
-        with tmp_path.open("w", encoding="utf-8") as fh:
-            # Device auth holds operator tokens: pin the mode before writing.
-            restrict_to_owner(tmp_path)
-            json.dump(data, fh, indent=2, ensure_ascii=False)
-            fh.write("\n")
-        os.replace(tmp_path, path)
+        # Device auth holds operator tokens: stage private from creation.
+        write_private_json(path, data)
         print(f"  cleared cached operator device auth: {path}")
 
 
@@ -1372,7 +1466,7 @@ def find_tokenless_adapter_dir():
     candidates = [
         os.environ.get("ANOLISA_TOKENLESS_ADAPTER_DIR", ""),
         "/usr/share/anolisa/adapters/tokenless",
-        os.path.expanduser("~/.local/share/anolisa/adapters/tokenless"),
+        str(expand_config_path("~/.local/share/anolisa/adapters/tokenless")),
     ]
     # Also try relative to the script's own location (source tree layout)
     script_dir = Path(__file__).resolve().parent
@@ -1568,7 +1662,7 @@ def parse_args():
     )
     parser.add_argument(
         "--gateway-log",
-        default=str(Path("~/.openclaw/setup-gateway-start.log").expanduser()),
+        default=str(Path("~/.openclaw/setup-gateway-start.log")),
     )
     parser.add_argument("--doctor-fix", action="store_true")
     parser.add_argument(

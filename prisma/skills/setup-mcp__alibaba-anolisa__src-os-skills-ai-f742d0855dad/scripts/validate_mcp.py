@@ -17,6 +17,39 @@ import tempfile
 FORBIDDEN_FIELDS = {"type", "transport", "disabled", "alwaysAllow", "scope"}
 
 
+def _backup_privately(src_path, dst_path):
+    """Copy ``src_path`` to ``dst_path`` via a private (0600) staging file and atomic replace."""
+    dst_dir = os.path.dirname(os.path.abspath(dst_path)) or "."
+    os.makedirs(dst_dir, exist_ok=True)
+    staging = None
+    fd = None
+    try:
+        with open(src_path, "rb") as src:
+            fd, staging = tempfile.mkstemp(
+                dir=dst_dir,
+                prefix=f".{os.path.basename(dst_path)}.",
+                suffix=".tmp",
+            )
+            with os.fdopen(fd, "wb") as dst:
+                fd = None
+                shutil.copyfileobj(src, dst)
+                dst.flush()
+                os.fsync(dst.fileno())
+        os.replace(staging, dst_path)
+        staging = None
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        if staging and os.path.exists(staging):
+            try:
+                os.remove(staging)
+            except OSError:
+                pass
+
+
 def merge(json_str, config_path):
     """Parse input JSON, merge mcpServers into existing config, write back.
 
@@ -24,6 +57,10 @@ def merge(json_str, config_path):
     the merge rewrites the whole file, so falling back would delete whatever
     the file held that is not `mcpServers`.
     """
+    if not config_path:
+        print("ERROR: Config path is required", file=sys.stderr)
+        sys.exit(1)
+
     try:
         new = json.loads(json_str)
     except json.JSONDecodeError as e:
@@ -56,14 +93,13 @@ def merge(json_str, config_path):
             sys.exit(1)
         except json.JSONDecodeError as e:
             # Recoverable -- the caller can repair the JSON -- but the
-            # rewrite still replaces it, so keep the bytes and the mode it is
-            # about to take the place of. `copy2` is inside its own handler
-            # because an exception raised by a sibling clause is not caught by
-            # this try's other handlers.
+            # rewrite still replaces it, so preserve the raw bytes privately
+            # (`0600` from creation) and atomically via `os.replace` so a
+            # pre-existing `.bak` symlink cannot be overwritten with secrets.
             print(f"WARNING: Could not parse {config_path}: {e}", file=sys.stderr)
             backup = f"{config_path}.bak"
             try:
-                shutil.copy2(config_path, backup)
+                _backup_privately(config_path, backup)
             except OSError as backup_error:
                 print(f"ERROR: Cannot back up {config_path}: {backup_error}", file=sys.stderr)
                 sys.exit(1)
@@ -103,9 +139,15 @@ def merge(json_str, config_path):
     # mode: a fresh staging file must start private (`0600`) from creation via
     # `mkstemp` before any headers or `env` secrets are written, avoiding both
     # a pre-chmod world-readable window and a predictable `<target>.tmp` path.
-    # `realpath` first, because renaming onto a symlink replaces the link and
-    # leaves its target behind.
-    target = os.path.realpath(config_path)
+    # `realpath` valid symlinks so renaming writes through to the linked
+    # dotfile, while keeping dangling symlinks at their own path so `os.replace`
+    # replaces the broken link instead of creating its missing target or
+    # parent directories.
+    if os.path.islink(config_path) and not os.path.exists(config_path):
+        parent = os.path.realpath(os.path.dirname(config_path) or ".")
+        target = os.path.join(parent, os.path.basename(config_path))
+    else:
+        target = os.path.realpath(config_path)
     target_dir = os.path.dirname(target) or "."
     os.makedirs(target_dir, exist_ok=True)
     try:
@@ -124,7 +166,11 @@ def merge(json_str, config_path):
             fd = None
             json.dump(existing, f, indent=2, ensure_ascii=False)
             f.write("\n")
-        if keep_mode != 0o600:
+            f.flush()
+            if keep_mode != 0o600 and hasattr(os, "fchmod"):
+                os.fchmod(f.fileno(), keep_mode)
+            os.fsync(f.fileno())
+        if keep_mode != 0o600 and not hasattr(os, "fchmod"):
             os.chmod(staging, keep_mode)
         os.replace(staging, target)
         staging = None
@@ -190,6 +236,15 @@ def check(config_path):
             print(f"ERROR: [{name}] has multiple transport fields ({', '.join(has)}); "
                   f"use exactly one of command/httpUrl/url", file=sys.stderr)
             ok = False
+        for field in has:
+            value = cfg[field]
+            if not isinstance(value, str) or not value.strip():
+                print(
+                    f"ERROR: [{name}] {field} must be a non-empty string "
+                    f"(got {type(value).__name__})",
+                    file=sys.stderr,
+                )
+                ok = False
 
         # No forbidden fields
         bad = FORBIDDEN_FIELDS & cfg.keys()

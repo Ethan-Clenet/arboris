@@ -12,7 +12,7 @@ Add authentication to an Ionic Angular application using the `@auth0/auth0-angul
 - Node.js 20+ and npm 10+
 - Ionic CLI (`npm install -g @ionic/cli`)
 - Capacitor 5+ configured in the project
-- Auth0 CLI (for automatic setup): `brew install auth0/auth0-cli/auth0`
+- Auth0 CLI (for automatic setup): `brew install auth0`
 - An Auth0 account (free tier works)
 
 ## When NOT to Use
@@ -305,6 +305,8 @@ Ionic with Capacitor uses the **Web Auth** method for authentication:
 | `CapApp.addListener('appUrlOpen', cb)` | Listen for deep link callbacks (Capacitor) |
 
 ## References
+
+Run `auth0 docs search "ionic angular"` for the latest Auth0 docs on this topic.
 
 - [Auth0 Angular SDK — GitHub](https://github.com/auth0/auth0-angular)
 - [Auth0 Ionic Angular Quickstart](https://auth0.com/docs/quickstart/native/ionic-angular)
@@ -1027,14 +1029,14 @@ node --version
 # Verify Auth0 CLI is installed
 auth0 --version --no-input
 
-# Verify logged in to Auth0
-auth0 tenants list --csv --no-input
+# Verify logged in to Auth0 and capture active tenant domain
+AUTH0_DOMAIN=$(auth0 tenants list --json-compact | jq -r '.[] | select(.active) | .name')
 ```
 
 If the Auth0 CLI is not installed, instruct the user:
 ```bash
 # macOS
-brew install auth0/auth0-cli/auth0
+brew install auth0
 
 # Linux
 curl -sSfL https://raw.githubusercontent.com/auth0/auth0-cli/main/install.sh | sh
@@ -1054,10 +1056,10 @@ auth0 login
 #### Step A3: Get the active tenant domain
 
 ```bash
-auth0 tenants list --csv --no-input
+AUTH0_DOMAIN=$(auth0 tenants list --json-compact | jq -r '.[] | select(.active) | .name')
 ```
 
-Parse the output to find the line containing `→` — the second CSV column on that line is the active domain.
+The output is the active tenant domain.
 
 #### Step A4: Create a Native Auth0 application
 
@@ -1079,23 +1081,24 @@ Extract `client_id` from the JSON output.
 #### Step A5: Enable Username-Password-Authentication connection
 
 ```bash
-auth0 api get connections
+auth0 connections list --query '{"name":"Username-Password-Authentication"}'
 ```
 
 Parse the JSON array to find the connection with `"name": "Username-Password-Authentication"`.
 
-- **If it exists** but doesn't include the new `client_id` in `enabled_clients`, update it:
-  ```bash
-  auth0 api patch "connections/CONNECTION_ID" --data '{"enabled_clients":["EXISTING_ID_1","EXISTING_ID_2","NEW_CLIENT_ID"]}'
-  ```
-  Keep all existing `enabled_clients` and append the new one.
+- **If it doesn't exist**, create it and parse `id` from the response as `CONNECTION_ID`:
 
-- **If it doesn't exist**, create it:
   ```bash
-  auth0 api post connections --data '{"strategy":"auth0","name":"Username-Password-Authentication","enabled_clients":["CLIENT_ID"]}'
+  auth0 connections create --name "Username-Password-Authentication" --strategy auth0
   ```
 
-- **If it already includes the client_id**, skip this step.
+- Then enable it for the new client, using the `CONNECTION_ID` found above (existing) or
+  just created. Running this when the client is already enabled is a no-op, so it needs
+  no check first:
+
+  ```bash
+  auth0 connections enabled-clients update CONNECTION_ID --data '[{"client_id":"NEW_CLIENT_ID","status":true}]'
+  ```
 
 #### Step A6: Write config file
 

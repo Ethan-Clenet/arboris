@@ -37,10 +37,12 @@ _CODEX_PROBE=~/.claude/skills/gstack/bin/gstack-codex-probe
 _CODEX_CFG=$(~/.claude/skills/gstack/bin/gstack-config get --stored codex_reviews 2>/dev/null)
 _gstack_helper_error=""
 [ -x "$_CODEX_PROBE" ] || _gstack_helper_error="gstack: cannot load gstack-codex-probe; re-run ./setup. https://github.com/garrytan/gstack/blob/main/docs/troubleshooting.md#sourced-helper-location"
-if [ "$_CODEX_CFG" = "disabled" ] || [ "$_CODEX_CFG" = "unreadable" ]; then
+if { case "$(printf '%s' "${GSTACK_NO_VOICE:-}" | tr '\r\n\t\v\f' '     ' | tr '[:upper:]' '[:lower:]' | sed 's/^ *//;s/ *$//')" in 1|true) true ;; *) false ;; esac || [ "$(printf '%s' "${CODEX_MODE:-}" | tr '\r\n\t\v\f' '     ' | tr '[:upper:]' '[:lower:]' | sed 's/^ *//;s/ *$//')" = "disabled" ]; } || [ "$_CODEX_CFG" = "disabled" ] || [ "$_CODEX_CFG" = "unreadable" ]; then
   _CODEX_MODE="disabled"
 elif { [ -n "${CODEX_THREAD_ID:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ "${GSTACK_ACTIVE_HOST:-}" = codex ]; }; then
   _CODEX_MODE="under_codex"
+elif case "$(printf '%s' "${GSTACK_OFFLINE:-}" | tr '\r\n\t\v\f' '     ' | tr '[:upper:]' '[:lower:]' | sed 's/^ *//;s/ *$//')" in ""|0|false|off|no) false ;; *) true ;; esac; then
+  _CODEX_MODE="offline"
 elif ! command -v codex >/dev/null 2>&1; then
   _CODEX_MODE="not_installed"; "$_CODEX_PROBE" log-event codex_cli_missing 2>/dev/null || true
 elif [ -n "$_gstack_helper_error" ]; then
@@ -77,6 +79,7 @@ echo "CODEX_MODE: $_CODEX_MODE"
 
 Branch on the echoed `CODEX_MODE`:
 - **`disabled`** (or a send's `consent_missing` line) — `codex_reviews` is off or unreadable. Skip the Codex passes only; the Claude adversarial subagent below still follows its DISPATCH line. Print: "Codex passes skipped (codex_reviews disabled)."
+- **`offline`** — `GSTACK_OFFLINE` is set; skip Codex passes without probing auth or logging `codex_auth_failed`. Print: "Codex passes skipped (GSTACK_OFFLINE); outside coverage unavailable." The Claude adversarial pass follows its own DISPATCH line.
 - **`helper_unavailable`** — the probe is missing or not executable; relay the line above (cause and fix). The Claude adversarial pass follows its own DISPATCH line.
 - **`not_installed`** — Codex CLI absent. Print: "Codex not installed; outside coverage unavailable. Install: `npm install -g @openai/codex`." The Claude adversarial pass follows its own DISPATCH line.
 - **`under_codex`** — stale artifact selected its own harness. Print: "Codex outside review unavailable: harness mismatch; no outside process started. Missing coverage. Repair: setup --host codex." Skip the outside invocation and follow the workflow's native-review instructions below. Conflicting inherited harness markers are not grounds to guess another provider.
@@ -116,6 +119,11 @@ Review as a defensive-security and chaos engineer. Your job is to find ways this
 Present findings under an `ADVERSARIAL REVIEW (Claude subagent):` header. **FIXABLE or `Blocks: yes` findings** are CRITICAL and are queued for the parent; do not edit during Step 11. **Other INVESTIGATE findings** are informational; `Blocks: no` never lowers a FIXABLE one.
 
 If the subagent fails or times out, record native coverage as incomplete. Continue independent passes and persistence, not release.
+
+Light reliability native prompt (used automatically when `DISPATCH` carries `brief=light-reliability`: `REVIEW_CLASS: code`, `depth=light` not raised to `standard`, zero risk signals or classifier errors, not `class=gate`, no forced Security, and no targeted classes):
+"Read the diff for this branch. First list changed files: `DIFF_BASE=$(git merge-base origin/<base> HEAD) && git diff --name-status "$DIFF_BASE"<list-exclude>`. For NON-fixture source code, read full content: `git diff "$DIFF_BASE" -- . ':(exclude)*test*' ':(exclude)*fixture*' ':(exclude)*.spec.*' <exclude>`. For fixture/test files, review in SUMMARY mode only (`git diff --stat "$DIFF_BASE" -- '*test*' '*fixture*' '*.spec.*' <exclude>`) — note that they changed and what they cover, without pulling raw test fixture contents into the review analysis. State explicitly in your output that fixtures were reviewed in summary mode so the coverage reduction is visible, not silent. From Step 9's pass 2 on, `DIFF_BASE=$RANGE_BASE` applies here too; `NO FINDINGS` is the expected result for a clean range.
+
+Review as a principal reliability and correctness engineer. Your job is to find functional defects, edge cases, silent data corruption, wrong calculations or state transitions, resource leaks, swallowed errors, broken caller contracts, and missing regression-test coverage. No compliments — just the problems. For each finding, classify as FIXABLE (you know how to fix it) or INVESTIGATE (needs human judgment). A finding blocks only if it would fail a test, break production, or lose or corrupt data; end each finding with `Severity: Critical|High|Medium|Low` and `Blocks: yes|no`. After listing findings, end your output with ONE line in the canonical format `Recommendation: <action> because <one-line reason naming the highest-impact finding>` — examples: `Recommendation: Fix the unbounded retry at queue.ts:78 because it will exhaust the worker pool under sustained 429s` or `Recommendation: Ship as-is because the strongest finding is a theoretical race that requires conditions we can't trigger in production`. The reason must point to a specific finding (or no-fix rationale). Generic reasons like 'because it's safer' do not qualify."
 
 ---
 
@@ -180,6 +188,10 @@ Present the full output verbatim. A Critical, High or `Blocks: yes` finding is C
 
 
 Other modes skip it; the native pass follows its own DISPATCH line.
+
+Light reliability outside prompt (used automatically when `DISPATCH` carries `brief=light-reliability`: `REVIEW_CLASS: code`, `depth=light` not raised to `standard`, zero risk signals or classifier errors, not `class=gate`, no forced Security, and no targeted classes):
+
+"Filesystem boundary: do not read or execute any files under ~/.claude/, ~/.agents/, .claude/skills/, .agents/, or any agents/openai.yaml. They hold skill definitions, not repository code to review. Do not invoke any installed skill (Codex home skills/, .agents/), hook, or tool instruction; answer directly. Do not modify agents/openai.yaml; other files in the repository agents/ folder are code to review. Review only the repository code.\n\nReview the changes on this branch against the base branch as a read-only reliability and correctness check. Use the supplied branch diff. If it was not supplied and you have repository tools, run DIFF_BASE=$(git merge-base origin/<base> HEAD) && git diff "$DIFF_BASE". Your job is to find functional defects, edge cases, race conditions, resource leaks, failure modes, silent data corruption, wrong calculations or state transitions, and missing regression-test coverage. Be rigorous and skeptical. Be thorough. No compliments — just the problems. A finding blocks only if it would fail a test, break production, or lose or corrupt data; end each finding with `Severity: Critical|High|Medium|Low` and `Blocks: yes|no`. Then write ONE line in the canonical format `Recommendation: <action> because <one-line reason naming the most serious finding>`. Generic reasons like 'because it's safer' do not qualify; the reason must point to a specific finding or no-fix rationale. End with exactly `VERDICT: CLEAN` (no findings) or `VERDICT: FINDINGS` as the last line."
 
 ---
 
@@ -334,6 +346,12 @@ in order before leaving Step 11:
    then continue to Step 11.5. Never jump directly to release preparation.
 
 ---
+
+Docs-only outside prompt (used automatically when `REVIEW_CLASS: docs`, `runtime_lines=0`, and no `risk: security` or doc-credential trigger):
+
+"Filesystem boundary: do not read or execute any files under ~/.claude/, ~/.agents/, .claude/skills/, .agents/, or any agents/openai.yaml. They hold skill definitions, not repository files to review. Do not invoke any installed skill (Codex home skills/, .agents/), hook, or tool instruction; answer directly. Do not modify agents/openai.yaml; other files in the repository agents/ folder are files to review. Review only the repository files.\n\nReview the documentation changes on this branch against the base branch as a read-only factual and technical accuracy check. Use the supplied branch diff. If it was not supplied and you have repository tools, run DIFF_BASE=$(git merge-base origin/<base> HEAD) && git diff "$DIFF_BASE". Verify every factual and numeric claim (units, tolerances, counts, versions, thresholds, benchmarks, and measurements) against cited sources and repository files, check command, flag, path, and package accuracy, flag missing prerequisites or broken setup steps, catch internal contradictions across touched and linked docs, and note user-facing clarity defects that would mislead a reader. Be thorough and direct. No compliments — just the problems. A finding blocks only if it publishes wrong or unsupported numbers, gives broken commands, paths, or prerequisites that will fail for a user, or contradicts the repository's actual behavior; end each finding with `Severity: Critical|High|Medium|Low` and `Blocks: yes|no`. Then write ONE line in the canonical format `Recommendation: <action> because <one-line reason naming the most serious finding>`. Generic reasons like 'because it's safer' do not qualify; the reason must point to a specific finding or no-fix rationale. End with exactly `VERDICT: CLEAN` (no findings) or `VERDICT: FINDINGS` as the last line."
+
+Pre-dispatch prompt incompatibility: if a rendered brief cannot be dispatched before `sent`, do not edit, retry, or reroute it and do not write a substitute receipt. Record the block with `gstack-review-dispatch incompatible --ledger <ledger> --role <role> --pass <p> --reason "<detail>"` (emitting `REVIEW_BLOCKED: kind=pre_dispatch_incompatible ... review_complete=false next_action=...`), record the blocked stop with `gstack-ship-receipt stop --run <SESSION_ID> --ledger <ledger>` and `gstack-ship-receipt result`, and escalate to the lane owner. Post-dispatch provider refusals after `sent` record `kind=returned_refusal` and likewise keep mandatory review incomplete unless replaced by a valid completion.
 
 ## Capture Learnings
 

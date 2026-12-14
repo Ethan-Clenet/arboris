@@ -1,8 +1,8 @@
 ---
-metadata:
-  origin: .NET
 name: validate-static-web-asset-change
 description: Use this skill when you are implementing a change on src\StaticWebAssetsSdk and want to test the behavior locally to validate it works as expected.
+metadata:
+  origin: .NET
 ---
 # Validating Static Web Asset SDK Changes
 

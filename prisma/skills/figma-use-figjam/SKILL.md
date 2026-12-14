@@ -1,9 +1,9 @@
 ---
-metadata:
-  origin: Figma
 name: figma-use-figjam
 description: "Use this skill to create, edit, or inspect a FigJam board. It covers working with board content, managing pages, and adding, replacing, or generating images and vectors. Load it alongside `figma-use` when calling `use_figma` in FigJam."
 disable-model-invocation: false
+metadata:
+  origin: Figma
 ---
 
 # use_figma — Figma Plugin API Skill for FigJam

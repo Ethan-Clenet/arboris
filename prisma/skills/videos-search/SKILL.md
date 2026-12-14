@@ -3,7 +3,6 @@ name: videos-search
 description: USE FOR video search. Returns videos with title, URL, thumbnail, duration, view count, creator. Supports freshness filters, SafeSearch, pagination.
 metadata:
   origin: Brave
-
 ---
 
 # Videos Search
@@ -59,6 +58,7 @@ POST https://api.search.brave.com/res/v1/videos/search
 | `freshness` | string | No | - | Time filter (`pd`/`pw`/`pm`/`py` or date range) |
 | `spellcheck` | bool | No | `true` | Auto-correct query |
 | `operators` | bool | No | `true` | Apply search operators |
+| `operators_fallback` | bool | No | `false` | Try relaxed operator matching first, falling back to the original results if no matches succeed |
 | `include_fetch_metadata` | bool | No | `false` | Include `fetched_content_timestamp` in results |
 
 ### Freshness Values
@@ -78,7 +78,8 @@ POST https://api.search.brave.com/res/v1/videos/search
   "type": "videos",
   "query": {
     "original": "python tutorial",
-    "spellcheck_off": false
+    "spellcheck_off": false,
+    "show_strict_warning": false
   },
   "extra": {
     "might_be_offensive": false
@@ -86,26 +87,25 @@ POST https://api.search.brave.com/res/v1/videos/search
   "results": [
     {
       "type": "video_result",
-      "title": "Python Tutorial for Beginners",
-      "url": "https://www.youtube.com/watch?v=rfscVS0vtbw",
-      "description": "Learn Python programming from scratch...",
-      "age": "February 12, 2025",
-      "page_age": "2025-02-12T00:00:00",
-      "page_fetched": "2025-02-12T15:00:00Z",
+      "title": "NVIDIA Keynote Live at SIGGRAPH 2026 - YouTube",
+      "url": "https://www.youtube.com/watch?v=vXDetI2TUWw",
+      "description": "Watch NVIDIA's SIGGRAPH 2026 keynote live to discover...",
+      "age": "July 20, 2026",
+      "page_age": "2026-07-20T23:51:15",
       "thumbnail": {
         "src": "https://imgs.search.brave.com/...",
-        "original": "https://i.ytimg.com/vi/rfscVS0vtbw/hqdefault.jpg"
+        "original": "https://i.ytimg.com/vi/vXDetI2TUWw/maxresdefault.jpg"
       },
       "video": {
-        "duration": "03:45:00",
-        "views": 1523000,
-        "creator": "freeCodeCamp",
+        "duration": "59:55",
+        "views": 7398210,
+        "creator": "NVIDIA",
         "publisher": "YouTube",
         "requires_subscription": false,
-        "tags": ["python", "programming"],
+        "tags": ["NVIDIA"],
         "author": {
-          "name": "freeCodeCamp.org",
-          "url": "https://www.youtube.com/@freecodecamp"
+          "name": "NVIDIA",
+          "url": "http://www.youtube.com/@NVIDIA"
         }
       },
       "meta_url": {
@@ -140,6 +140,7 @@ POST https://api.search.brave.com/res/v1/videos/search
 | `results[].page_age` | string? | Page age from source (ISO datetime) |
 | `results[].page_fetched` | string? | ISO datetime when page was last fetched (e.g. `2025-02-12T15:00:00Z`) |
 | `results[].fetched_content_timestamp` | int? | Fetch timestamp (only with `include_fetch_metadata=true`) |
+| `results[].search_operators_fallback` | bool? | Whether the result came from the operators fallback (relaxed match or operators ignored). Only present when the query contains operators |
 | `results[].video.duration` | string? | Time string (variable format) |
 | `results[].video.views` | int? | View count as integer |
 | `results[].video.creator` | string? | Channel/creator name |
@@ -157,7 +158,7 @@ POST https://api.search.brave.com/res/v1/videos/search
 | `results[].meta_url.netloc` | string? | Network location |
 | `results[].meta_url.hostname` | string? | Lowercased domain name |
 | `results[].meta_url.favicon` | string? | Favicon URL |
-| `results[].meta_url.path` | string? | URL path |
+| `results[].meta_url.path` | string? | Breadcrumb display path (e.g. `› watch`), not the raw URL path |
 
 ## Search Operators
 
@@ -170,7 +171,7 @@ Set `operators=false` to disable operator parsing.
 
 ## Use Cases
 
-- **Video content research**: Find tutorials, explainers, and reviews by topic. Use the `video.duration`, `video.views`, and `video.creator` metadata to filter and rank results programmatically. Prefer videos-search over web-search when you need a dedicated video index with richer metadata (duration, views, creator, tags) and up to 50 results per request.
+- **Video content research**: Find tutorials, explainers, and reviews by topic. Use the `video.duration`, `video.views`, and `video.creator` metadata to filter and rank results programmatically. Prefer `videos-search` over `web-search` when you need a dedicated video index with richer metadata (duration, views, creator, tags) and up to 50 results per request.
 - **Fresh video monitoring**: Use `freshness=pd` or `freshness=pw` to track newly published video content on trending topics or specific subjects.
 - **Platform-specific search**: Use `site:youtube.com` or `site:vimeo.com` operators to target specific video platforms.
 - **Video metadata extraction**: Get view counts, durations, creator info, and tags for analytics, content curation, or recommendation systems.

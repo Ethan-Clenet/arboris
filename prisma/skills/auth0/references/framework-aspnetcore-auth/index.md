@@ -425,6 +425,8 @@ public IActionResult Profile() { return View(); }
 
 ## References
 
+Run `auth0 docs search "asp.net core"` for the latest Auth0 docs on this topic.
+
 - [Auth0.AspNetCore.Authentication on NuGet](https://www.nuget.org/packages/Auth0.AspNetCore.Authentication)
 - [Auth0 ASP.NET Core MVC Quickstart](https://auth0.com/docs/quickstart/webapp/aspnet-core)
 - [Auth0 ASP.NET Core Blazor Server Quickstart](https://auth0.com/docs/quickstart/webapp/aspnet-core-blazor-server)
@@ -1121,7 +1123,7 @@ Then ask the user for explicit confirmation before proceeding — do not continu
 
 # Install Auth0 CLI
 if ! command -v auth0 &> /dev/null; then
-  [[ "$OSTYPE" == "darwin"* ]] && brew install auth0/auth0-cli/auth0 || \
+  [[ "$OSTYPE" == "darwin"* ]] && brew install auth0 || \
   curl -sSfL https://raw.githubusercontent.com/auth0/auth0-cli/main/install.sh | sh -s -- -b /usr/local/bin
 fi
 

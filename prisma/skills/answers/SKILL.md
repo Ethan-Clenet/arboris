@@ -3,7 +3,6 @@ name: answers
 description: "USE FOR AI-grounded answers via OpenAI-compatible /chat/completions. Two modes: single-search (fast) or deep research (enable_research=true, thorough multi-search). Streaming/blocking. Citations."
 metadata:
   origin: Brave
-
 ---
 
 # Answers — AI Grounding
@@ -18,11 +17,11 @@ metadata:
 |--|--|--|
 | Quick factual answer (raw context) | `llm-context` | Single search, returns raw context for YOUR LLM |
 | Fast AI answer with citations | **`answers`** (single-search) | streaming, citations |
-| Thorough multi-search deep research | **`answers`** (research mode) | Iterative deep research, synthesized cited answer |
+| Thorough multi-search deep research | **`answers`** (research mode) | Iterative deep research, synthesized answer |
 
 **This endpoint** (`/res/v1/chat/completions`) supports two modes:
 - **Single-search** (default): Fast AI-grounded answer from a single search. Supports `enable_citations`.
-- **Research** (`enable_research=true`): Multi-iteration deep research with progress events and synthesized cited answer.
+- **Research** (`enable_research=true`): Multi-iteration deep research with progress events and a synthesized answer.
 
 ## Quick Start (cURL)
 
@@ -33,7 +32,6 @@ curl -X POST "https://api.search.brave.com/res/v1/chat/completions" \
   -H "X-Subscription-Token: ${BRAVE_SEARCH_API_KEY}" \
   -d '{
     "messages": [{"role": "user", "content": "How does the James Webb Space Telescope work?"}],
-    "model": "brave",
     "stream": false
   }'
 ```
@@ -45,7 +43,6 @@ curl -X POST "https://api.search.brave.com/res/v1/chat/completions" \
   -H "X-Subscription-Token: ${BRAVE_SEARCH_API_KEY}" \
   -d '{
     "messages": [{"role": "user", "content": "What are recent breakthroughs in fusion energy?"}],
-    "model": "brave",
     "stream": true,
     "enable_citations": true
   }'
@@ -58,7 +55,6 @@ curl -X POST "https://api.search.brave.com/res/v1/chat/completions" \
   -H "X-Subscription-Token: ${BRAVE_SEARCH_API_KEY}" \
   -d '{
     "messages": [{"role": "user", "content": "Compare quantum computing approaches"}],
-    "model": "brave",
     "stream": true,
     "enable_research": true,
     "research_maximum_number_of_iterations": 3,
@@ -83,7 +79,7 @@ POST https://api.search.brave.com/res/v1/chat/completions
 | Speed | Fast | Slow |
 | Searches | 1 | Multiple (iterative) |
 | Streaming | Optional (`stream=true/false`) | **Required** (`stream=true`) |
-| Citations | `enable_citations=true` (streaming only) | Built-in (in `<answer>` tag) |
+| Citations | `enable_citations=true` → `<citation>` tags | Not included |
 | Progress events | No | Yes (`<progress>` tags) |
 | Blocking response | Yes (`stream=false`) | No |
 
@@ -94,26 +90,22 @@ POST https://api.search.brave.com/res/v1/chat/completions
 | Parameter | Type | Required | Default | Description |
 |--|--|--|--|--|
 | `messages` | array | **Yes** | - | Single user message (exactly 1 message) |
-| `model` | string | **Yes** | - | Use `"brave"` |
 | `stream` | bool | No | true | Enable SSE streaming |
 | `country` | string | No | "US" | Search country (2-letter country code or `ALL`) |
-| `language` | string | No | "en" | Response language |
+| `language` | string | No | - | Response language; if omitted, single-search answers follow the query's language |
 | `safesearch` | string | No | "moderate" | Search safety level (`off`, `moderate`, `strict`) |
-| `max_completion_tokens` | int | No | null | Upper bound on completion tokens |
-| `enable_citations` | bool | No | false | Include inline citation tags (single-search streaming only) |
-| `web_search_options` | object | No | null | OpenAI-compatible; `search_context_size`: `low`, `medium`, `high` |
+| `enable_citations` | bool | No | false | Include inline `<citation>` tags (single-search streaming only) |
 
 ### Research Parameters
 
 | Parameter | Type | Required | Default | Description |
 |--|--|--|--|--|
 | `enable_research` | bool | No | `false` | **Enable research mode** |
-| `research_allow_thinking` | bool | No | `true` | Enable extended thinking |
 | `research_maximum_number_of_tokens_per_query` | int | No | `8192` | Max tokens per query (1024-16384) |
 | `research_maximum_number_of_queries` | int | No | `20` | Max total search queries (1-50) |
 | `research_maximum_number_of_iterations` | int | No | `4` | Max research iterations (1-5) |
 | `research_maximum_number_of_seconds` | int | No | `180` | Time budget in seconds (1-300) |
-| `research_maximum_number_of_results_per_query` | int | No | `60` | Results per search query (1-60) |
+| `research_maximum_number_of_results_per_query` | int | No | `30` | Results per search query (1-60) |
 
 ### Constraints (IMPORTANT)
 
@@ -249,10 +241,10 @@ The `<usage>` tag contains JSON-stringified cost and token data:
 - **Chat interface integration**: Drop-in OpenAI SDK replacement with web-grounded answers. Set `base_url="https://api.search.brave.com/res/v1"`.
 - **Deep research / comprehensive topic research**: Use research mode (`enable_research=true`) for complex questions needing multi-source synthesis (e.g., "Compare approaches to nuclear fusion").
 - **OpenAI SDK drop-in**: Same SDK, same streaming format — just change `base_url` and `api_key`. Works with both sync and async clients.
-- **Cited answers**: Enable `enable_citations=true` in single-search mode for inline citation tags, or use research mode which automatically includes citations in its answer.
+- **Cited answers**: Enable `enable_citations=true` in single-search streaming mode for inline `<citation>` tags. Research mode does not expose citations, so use single-search when sources must be attributable.
 
 ## Notes
 
-- **Timeout**: Set client timeout to at least 30s for single-search, 300s (5 min) for research
 - **Single message**: The `messages` array must contain exactly 1 user message
+- **Timeout**: Set client timeout to at least 30s for single-search. For research, allow up to about 2× `research_maximum_number_of_seconds` (the time budget covers research; the final answer is synthesized after it)
 - **Cost monitoring**: Parse the `<usage>` tag from streaming responses to track costs

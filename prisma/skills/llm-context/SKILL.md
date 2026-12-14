@@ -1,9 +1,8 @@
 ---
 name: llm-context
-description: USE FOR RAG/LLM grounding. Returns pre-extracted web content (text, tables, code) optimized for LLMs. GET + POST. Adjust max_tokens/count based on complexity. Supports Goggles, local/POI. For AI answers use answers. Recommended for anyone building AI/agentic applications.
+description: USE FOR RAG/LLM grounding. Returns pre-extracted web content (text, tables, code) optimized for LLMs. GET + POST. Supports Goggles, local/POI. For AI answers use answers. Recommended for anyone building AI/agentic applications.
 metadata:
   origin: Brave
-
 ---
 
 # LLM Context
@@ -21,7 +20,7 @@ Brave LLM Context API delivers pre-extracted, relevance-ranked web content optim
 | Output | Raw extracted content for YOUR LLM | End-to-end AI answers with citations |
 | Interface | REST API (GET/POST) | OpenAI-compatible `/chat/completions` |
 | Searches | Single search per request | Multi-search (iterative research) |
-| Speed | Fast (<1s) | Slower |
+| Speed | Fast (~1s) | Slower |
 | Plan | Search | Answers |
 | Endpoint | `/res/v1/llm/context` | `/res/v1/chat/completions` |
 | Best for | AI agents, RAG pipelines, tool calls | Chat interfaces, research mode |
@@ -79,42 +78,51 @@ $site=rust-lang.org'
 | `country` | string | No | `US` | Search country (2-letter country code or `ALL`) |
 | `search_lang` | string | No | `en` | Language preference (2+ char language code) |
 | `count` | int | No | `20` | Max search results to consider (1-50) |
+| `spellcheck` | bool | No | `true` | Whether to spellcheck the query before searching |
+| `freshness` | string | No | `""` | Filters search results by page age. The age of a page is determined by the most relevant date reported by the content, such as its published or last modified date. Supported values: `pd` (24h or less), `pw` (7 days or less), `pm` (31 days or less), `py` (365 days or less), or a custom date range `YYYY-MM-DDtoYYYY-MM-DD` (e.g. `2022-04-01to2022-07-30`). |
+| `operators` | bool | No | `true` | Apply search operators (e.g. `site:`, `"exact phrase"`) |
+| `operators_fallback` | bool | No | `true` | Try relaxed operator matching first, falling back to the original results if no matches succeed |
 
 ### Context Size Parameters
 
 | Parameter | Type | Required | Default | Description |
 |--|--|--|--|--|
-| `maximum_number_of_urls` | int | No | `20` | Max URLs in response (1-50) |
+| `maximum_number_of_urls` | int | No | `20` | Max URLs in `grounding.generic` (1-50) |
 | `maximum_number_of_tokens` | int | No | `8192` | Approximate max tokens in context (1024-32768) |
-| `maximum_number_of_snippets` | int | No | `50` | Max snippets across all URLs (1-100) |
 | `maximum_number_of_tokens_per_url` | int | No | `4096` | Max tokens per individual URL (512-8192) |
-| `maximum_number_of_snippets_per_url` | int | No | `50` | Max snippets per individual URL (1-100) |
+
+> The defaults are tuned for the best context: keep them and size the context with `maximum_number_of_tokens` only.
 
 ### Filtering & Local Parameters
 
 | Parameter | Type | Required | Default | Description |
 |--|--|--|--|--|
-| `context_threshold_mode` | string | No | `balanced` | Relevance threshold for including content (`strict`/`balanced`/`lenient`) |
+| `context_threshold_mode` | string | No | `null` | Relevance threshold for including content (`strict`/`balanced`/`lenient`/`disabled`) |
+| `safesearch` | string | No | `null` | Adult content filter (`off`/`moderate`/`strict`); not set means no filtering, except local recall which stays `strict` |
 | `enable_local` | bool | No | `null` | Local recall control (`true`/`false`/`null`, see below) |
 | `goggles` | string/list | No | `null` | Goggle URL or inline definition for custom re-ranking |
+| `enable_source_metadata` | bool | No | `false` | Adds `site_name`, `favicon`, `thumbnail`, `description` and `fetched_content_timestamp` to each `sources[url]` entry |
+| `include_fetch_metadata` | bool | No | `false` | Adds `fetched_content_timestamp` (when the page was last fetched) to `sources[url]` entries where it is known |
 
 ## Context Size Guidelines
 
-| Task Type | count | max_tokens | Example |
-|--|--|--|--|
-| Simple factual | 5 | 2048 | "What year was Python created?" |
-| Standard queries | 20 | 8192 | "Best practices for React hooks" |
-| Complex research | 50 | 16384 | "Compare AI frameworks for production" |
+| Task Type | maximum_number_of_tokens | Example |
+|--|--|--|
+| Simple factual | 2048 | "What year was Python created?" |
+| Standard queries | 8192 (default) | "Best practices for React hooks" |
+| Complex research | 16384 | "Compare AI frameworks for production" |
 
-Larger context windows provide more information but increase latency and cost (of your inference). Start with defaults and adjust.
+Larger budgets provide more information but increase the cost (of your inference).
 
 ## Threshold Modes
 
 | Mode | Behavior |
 |--|--|
+| `null` (not set) | **Default** — resolves to `lenient` |
 | `strict` | Higher threshold — fewer but more relevant results |
-| `balanced` | Default — good balance between coverage and relevance |
+| `balanced` | Good balance between coverage and relevance |
 | `lenient` | Lower threshold — more results, may include less relevant content |
+| `disabled` | No threshold filtering — return all extracted content |
 
 ## Local Recall
 
@@ -122,11 +130,13 @@ The `enable_local` parameter controls location-aware recall:
 
 | Value | Behavior |
 |--|--|
-| `null` (not set) | **Auto-detect** — local recall enabled when any location header is provided |
+| `null` (not set) | **Auto-detect** — local recall enabled when a location is provided (`X-Loc-Lat` with `X-Loc-Long`, or `X-Loc-City`) |
 | `true` | **Force local** — always use local recall, even without location headers |
 | `false` | **Force standard** — always use standard web ranking, even with location headers |
 
-For most use cases, omit `enable_local` and let the API auto-detect from location headers.
+For most use cases, omit `enable_local` and let the API auto-detect from location headers. Coarse headers alone (e.g. only `X-Loc-Country`) do not trigger local recall.
+
+> Local recall adds a `grounding.map` bucket (and sometimes `grounding.poi`) on top of `grounding.generic`. `maximum_number_of_urls` bounds `generic` only — `map` is not limited by it and can return up to 100 places.
 
 ## Location Headers
 
@@ -173,7 +183,7 @@ Goggles let you **control which sources ground your LLM** — essential for RAG 
 |--|--|
 | Official docs only | `$discard\n$site=docs.python.org` |
 | Exclude user content | `$discard,site=reddit.com\n$discard,site=stackoverflow.com` |
-| Academic sources | `$discard\n$site=arxiv.org\n$site=.edu` |
+| Academic sources | `$discard\n$site=arxiv.org\n$site=scholar.google.com` |
 | No paywalls | `$discard,site=medium.com` |
 
 | Method | Example |
@@ -183,7 +193,7 @@ Goggles let you **control which sources ground your LLM** — essential for RAG 
 
 > **Hosted** goggles must be on GitHub/GitLab, include `! name:`, `! description:`, `! author:` headers, and be registered at https://search.brave.com/goggles/create. **Inline** rules need no registration.
 
-**Syntax**: `$boost=N` / `$downrank=N` (1–10), `$discard`, `$site=example.com`. Combine with commas: `$site=example.com,boost=3`. Separate rules with `\n` (`%0A`).
+**Syntax**: Rules start with `$` + comma-separated options. **Actions** (pick one): `discard`, `boost[=N]`, `downrank[=N]` — N is an integer 1–10. **Site filter**: `site=DOMAIN`. Example: `$site=example.com,boost=3`. Separate rules with `\n` (`%0A`).
 
 **Allow list**: `$discard\n$site=docs.python.org\n$site=developer.mozilla.org` — **Block list**: `$discard,site=pinterest.com\n$discard,site=quora.com`
 
@@ -212,7 +222,7 @@ Goggles let you **control which sources ground your LLM** — essential for RAG 
     "https://example.com/page": {
       "title": "Page Title",
       "hostname": "example.com",
-      "age": ["Wednesday, January 15, 2025", "2025-01-15", "392 days ago"]
+      "age": ["Wednesday, January 15, 2025", "2025-01-15", "392 days ago", "2025-01-15T13:45:02Z"]
     }
   }
 }
@@ -243,7 +253,7 @@ Goggles let you **control which sources ground your LLM** — essential for RAG 
     "https://business.com": {
       "title": "Business Name",
       "hostname": "business.com",
-      "age": null
+      "age": []
     }
   }
 }
@@ -258,7 +268,7 @@ Goggles let you **control which sources ground your LLM** — essential for RAG 
 | `grounding.generic[].url` | string | Source URL |
 | `grounding.generic[].title` | string | Page title |
 | `grounding.generic[].snippets` | array | Extracted smart chunks relevant to the query |
-| `grounding.poi` | object/null | Point of interest data (only with local recall) |
+| `grounding.poi` | object | Point of interest data (only with local recall; omitted when there is none) |
 | `grounding.poi.name` | string/null | Point of interest name |
 | `grounding.poi.url` | string/null | POI source URL |
 | `grounding.poi.title` | string/null | POI page title |
@@ -271,7 +281,13 @@ Goggles let you **control which sources ground your LLM** — essential for RAG 
 | `sources` | object | Metadata for all referenced URLs, keyed by URL |
 | `sources[url].title` | string | Page title |
 | `sources[url].hostname` | string | Source hostname |
-| `sources[url].age` | array/null | Page modification dates (when available) |
+| `sources[url].age` | array | The page's date in four fixed positions: full date, `YYYY-MM-DD`, relative age, ISO 8601 timestamp. Empty when the page has no known date |
+| `sources[url].description` | string | The page's own description, independent of the query. Requires `enable_source_metadata` |
+| `sources[url].site_name` | string | Site name. Requires `enable_source_metadata` |
+| `sources[url].favicon` | string | Favicon URL. Requires `enable_source_metadata` |
+| `sources[url].thumbnail` | object/null | Page thumbnail (`src`, `original`). Requires `enable_source_metadata` |
+| `sources[url].snippet` | string? | Best snippet for the page |
+| `sources[url].fetched_content_timestamp` | int? | Unix seconds of the last fetch of this page. Requires `include_fetch_metadata` or `enable_source_metadata` |
 
 **Note**: Snippets may contain plain text OR JSON-serialized structured data (tables, schemas, code blocks). LLMs handle this mixed format well.
 
@@ -286,6 +302,6 @@ Goggles let you **control which sources ground your LLM** — essential for RAG 
 
 ## Best Practices
 
-- **Token budget**: Start with defaults (`maximum_number_of_tokens=8192`, `count=20`). Reduce for simple lookups, increase for complex research.
+- **Token budget**: Keep the defaults and size the context with `maximum_number_of_tokens` only (default `8192`). Reduce it for simple lookups, increase it for complex research.
 - **Source quality**: Use Goggles to restrict to trusted sources. Set `context_threshold_mode=strict` when precision > recall.
-- **Performance**: Use smallest `count` and `maximum_number_of_tokens` that meet your needs. For local queries, provide location headers.
+- **Performance**: Use the smallest `maximum_number_of_tokens` that meets your needs. For local queries, provide location headers.

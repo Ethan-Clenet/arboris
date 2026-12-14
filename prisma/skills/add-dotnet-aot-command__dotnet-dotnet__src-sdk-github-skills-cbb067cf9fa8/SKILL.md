@@ -1,6 +1,4 @@
 ---
-metadata:
-  origin: .NET
 name: add-dotnet-aot-command
 description: >
   Add, enable, or review a dotnet CLI command or feature in the Native AOT CLI
@@ -12,6 +10,8 @@ description: >
   analyzer warnings alone (use dotnet-aot-compat), running dotnet.Tests incrementally
   (use incremental-test), or pure managed CLI work.
 license: MIT
+metadata:
+  origin: .NET
 ---
 
 # add-dotnet-aot-command

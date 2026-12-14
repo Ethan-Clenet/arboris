@@ -1,8 +1,8 @@
 ---
-metadata:
-  origin: Alibaba
 name: install-openclaw
 description: Install and configure OpenClaw non-interactively with Alibaba Cloud Model Studio. Use when the user asks to install OpenClaw, configure Aliyun Bailian/Model Studio/DashScope credentials, choose pay-as-you-go, Coding Plan, or Token Plan billing, set Base URL/model config, optionally configure DingTalk, start the local gateway service, or troubleshoot OpenClaw model/auth/channel setup.
+metadata:
+  origin: Alibaba
 ---
 
 # OpenClaw Non-Interactive Setup
@@ -129,6 +129,7 @@ python3 /home/ecs-user/.copilot-shell/skills/install-openclaw/scripts/install_op
 - With `--dry-run`, still resolves config and runs the model pre-flight check, but skips local install/config/gateway changes. Combine with `--skip-preflight` only for an offline local-flow preview.
 - With `--precheck-only`, checks only local dependencies and prints the API key source; it does not require or validate an API key.
 - Installs OpenClaw with npm unless `--skip-install-openclaw` is passed.
+- With `--skip-install-openclaw`, an existing OpenClaw CLI is required for Gateway startup or `--install-dingtalk-plugin`. If it is missing, dependency precheck stops before model pre-flight or configuration changes. Configuration-only runs (`--skip-gateway` without `--install-dingtalk-plugin`) and `--dry-run` previews do not require the CLI.
 - Uses npm registry `https://registry.npmmirror.com` by default; override with `--npm-registry`.
 - Writes only OpenClaw schema-supported config fields.
 - Writes Alibaba Cloud Model Studio config with `api = anthropic-messages`.

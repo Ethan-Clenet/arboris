@@ -61,6 +61,8 @@ In Auth0 Dashboard, set for your **Single Page Application**:
 - **Allowed Callback URLs**: `http://localhost:5173`
 - **Allowed Logout URLs**: `http://localhost:5173`
 - **Allowed Web Origins**: `http://localhost:5173`
+- **Refresh Token** grant and **Refresh Token Rotation** enabled (for `useRefreshTokens: true` below)
+- If you pass an API `audience`: **Allow Offline Access** enabled on that API
 
 ### 3. Initialize Auth0 Client
 
@@ -70,8 +72,10 @@ import { createAuth0Client } from '@auth0/auth0-spa-js';
 const auth0 = await createAuth0Client({
   domain: import.meta.env.VITE_AUTH0_DOMAIN,
   clientId: import.meta.env.VITE_AUTH0_CLIENT_ID,
+  useRefreshTokens: true, // renew tokens via rotating refresh tokens, not third-party cookies (default memory cache: lost on reload)
   authorizationParams: {
-    redirect_uri: window.location.origin
+    redirect_uri: window.location.origin,
+    scope: 'openid profile email offline_access'
   }
 });
 
@@ -184,10 +188,12 @@ const response = await fetch('https://your-api.example.com/data', {
 - API calls with tokens → see the Calling Protected APIs section below
 - Refresh tokens → see the Refresh Token Rotation section below
 - Organizations → see the Organizations section below
-- MFA handling → see the MFA Handling section below
+- MFA / step-up → ask for MFA (feature:mfa)
 - Error handling → see the Error Handling section below
 
 ## References
+
+Run `auth0 docs search "single page application"` for the latest Auth0 docs on this topic.
 
 - [Auth0 SPA JS SDK Documentation](https://auth0.com/docs/libraries/auth0-spa-js)
 - [Auth0 Vanilla JS Quickstart](https://auth0.com/docs/quickstart/spa/vanillajs)
@@ -269,13 +275,8 @@ process.env.REACT_APP_AUTH0_DOMAIN
 | `PopupTimeoutError` | `@auth0/auth0-spa-js` | `loginWithPopup` — user didn't complete in time |
 | `PopupCancelledError` | `@auth0/auth0-spa-js` | `loginWithPopup` — popup was closed by the user |
 | `PopupOpenError` | `@auth0/auth0-spa-js` | `loginWithPopup` — `window.open` returned null (popups blocked) |
-| `MfaRequiredError` | `@auth0/auth0-spa-js` | `getTokenSilently` — MFA step required; access `error.mfa_token` |
 | `MissingRefreshTokenError` | `@auth0/auth0-spa-js` | `getTokenSilently` — refresh token not available |
 | `ConnectError` | `@auth0/auth0-spa-js` | `handleRedirectCallback` — error in connected accounts flow |
-| `MfaListAuthenticatorsError` | `@auth0/auth0-spa-js` | `auth0.mfa.getAuthenticators()` failed |
-| `MfaEnrollmentError` | `@auth0/auth0-spa-js` | `auth0.mfa.enroll()` failed |
-| `MfaChallengeError` | `@auth0/auth0-spa-js` | `auth0.mfa.challenge()` failed |
-| `MfaVerifyError` | `@auth0/auth0-spa-js` | `auth0.mfa.verify()` failed |
 
 ---
 
@@ -325,7 +326,7 @@ Claims on the **access token** (from `getTokenSilently({ detailedResponse: true 
 - [ ] `getTokenSilently()` returns a JWT string
 - [ ] Access token decoded at [jwt.io](https://jwt.io) shows correct `aud`, `iss`, `sub`
 - [ ] Tokens are **not** stored in `localStorage` (DevTools → Application → Local Storage)
-- [ ] Page refresh maintains authentication (silent auth via `checkSession`)
+- [ ] Page refresh keeps the user logged in, if the app needs that. With the default memory cache the refresh token is lost on reload and `checkSession()` silently finds no session; keep sessions with `cacheLocation: 'localstorage'` (XSS trade-off) or `useRefreshTokensFallback: true` (iframe silent auth: needs Allowed Web Origins and third-party cookies or a custom domain)
 - [ ] `getTokenSilently()` works without redirecting when session is active
 
 ### Error Handling
@@ -354,8 +355,9 @@ Claims on the **access token** (from `getTokenSilently({ detailedResponse: true 
 | `Unable to open popup` | Popup not triggered by user gesture | Call `loginWithPopup` directly in a click handler, never from async init |
 | Token not refreshing silently | `offline_access` scope missing | Add `scope: 'openid profile email offline_access'` with `useRefreshTokens: true` |
 | `MissingRefreshTokenError` | `useRefreshTokens` false or scope missing | Enable `useRefreshTokens: true` and include `offline_access` scope |
-| User logged out on page refresh | Allowed Web Origins missing or no refresh tokens | Add Allowed Web Origins; enable `useRefreshTokens: true` |
+| User logged out on page refresh | The default memory cache drops the refresh token on reload (`checkSession()` swallows the missing token), or Allowed Web Origins is missing for iframe silent auth | Persist the session with `cacheLocation: 'localstorage'` (XSS trade-off), or set `useRefreshTokensFallback: true` and add Allowed Web Origins (iframe; needs third-party cookies or a custom domain) |
 | Cross-origin iframe blocked | Browser blocks third-party cookies | Use `useRefreshTokens: true` instead of silent iframe auth |
+| `Refused to create a worker from 'blob:...'` | A Content Security Policy blocks the token worker (used with `useRefreshTokens: true` and the default memory cache) | Add `blob:` to the CSP's existing `worker-src` sources (e.g. `worker-src 'self' blob:`), or host the worker yourself and pass its URL as `workerUrl` |
 | Domain includes protocol | `domain` option should not include `https://` | Use `your-tenant.auth0.com` not `https://your-tenant.auth0.com` |
 
 ---
@@ -367,10 +369,10 @@ Claims on the **access token** (from `getTokenSilently({ detailedResponse: true 
 | Strategy | Security | Session Persistence |
 |----------|----------|-------------------|
 | In-memory (default) | Highest — no persistent token theft | Lost on page refresh |
-| Refresh tokens (`useRefreshTokens: true`) | High — refresh token in memory | Persists across page refreshes |
+| Refresh tokens (`useRefreshTokens: true`) | High — refresh token in memory | Lost on page refresh unless `useRefreshTokensFallback: true` (iframe) or `cacheLocation: 'localstorage'` |
 | `localStorage` | Lowest — vulnerable to XSS | Persists across page refreshes |
 
-**Recommendation:** Use `useRefreshTokens: true` with `cacheLocation: 'memory'` (the default) for the best balance of security and user experience.
+**Recommendation:** Use `useRefreshTokens: true` with `cacheLocation: 'memory'` (the default) for the best security. Users then log in again after a reload; if that's not acceptable, choose between `cacheLocation: 'localstorage'` (XSS exposure) and `useRefreshTokensFallback: true` (depends on third-party cookies or a custom domain).
 
 ### No Client Secret
 
@@ -409,8 +411,10 @@ import { createAuth0Client } from '@auth0/auth0-spa-js';
 const auth0 = await createAuth0Client({
   domain: import.meta.env.VITE_AUTH0_DOMAIN,
   clientId: import.meta.env.VITE_AUTH0_CLIENT_ID,
+  useRefreshTokens: true, // renew tokens via rotating refresh tokens, not third-party cookies (default memory cache: lost on reload)
   authorizationParams: {
-    redirect_uri: window.location.origin
+    redirect_uri: window.location.origin,
+    scope: 'openid profile email offline_access'
   }
 });
 ```
@@ -624,11 +628,19 @@ const token = await auth0.getTokenSilently({
 });
 ```
 
+With `useRefreshTokens: true`, the refresh token only covers the audience and scopes it was issued for. Request
+this audience and these scopes at login (`authorizationParams` in `createAuth0Client()`), otherwise this call throws
+`MissingRefreshTokenError`. To get tokens for more than one API, add Multi-Resource Refresh Token policies for those
+APIs on the application and set `useMrrt: true`, set `useRefreshTokensFallback: true` (iframe; needs third-party cookies or a custom
+domain), or catch the error and call `loginWithRedirect()` with the new audience and the scopes it needs. With the default
+memory cache that redirect reloads the page and drops the tokens for other audiences; to keep several, use a
+persistent cache (`cacheLocation: 'localstorage'`) or `loginWithPopup()`, which does not reload the page.
+
 ---
 
 ## Refresh Token Rotation
 
-Enable to maintain sessions across page refreshes without relying on third-party cookies (recommended for modern browsers):
+Enable to renew tokens without relying on third-party cookies (recommended for modern browsers). With the default memory cache the refresh token does not survive a page reload; see Token Storage for the options:
 
 ```js
 const auth0 = await createAuth0Client({
@@ -698,29 +710,6 @@ if (organization && invitation) {
 
 ---
 
-## MFA Handling
-
-Handle MFA when `getTokenSilently()` requires a second factor:
-
-```js
-import { MfaRequiredError } from '@auth0/auth0-spa-js';
-
-try {
-  const token = await auth0.getTokenSilently();
-} catch (error) {
-  if (error instanceof MfaRequiredError) {
-    // Trigger MFA challenge via popup or redirect
-    await auth0.loginWithPopup({
-      authorizationParams: {
-        mfa_token: error.mfa_token
-      }
-    });
-  }
-}
-```
-
----
-
 ## DPoP (Device-Bound Tokens)
 
 Enable DPoP to bind access tokens to the client's cryptographic key pair:
@@ -755,7 +744,6 @@ import {
   PopupTimeoutError,
   PopupCancelledError,
   PopupOpenError,
-  MfaRequiredError,
   MissingRefreshTokenError
 } from '@auth0/auth0-spa-js';
 
@@ -877,18 +865,19 @@ Complete setup instructions with automated scripts and manual configuration opti
 Before writing to `.env`, check whether the file already exists:
 
 ```bash
-test -f .env && echo "EXISTS" || echo "NOT_FOUND"
+test -f .env.local && echo "ENV_LOCAL_EXISTS" || echo "ENV_LOCAL_NOT_FOUND"
+test -f .env && echo "ENV_EXISTS" || echo "ENV_NOT_FOUND"
 ```
 
 Then ask the user for explicit confirmation before proceeding — do not continue until the user confirms:
 
-- If `.env` does **not** exist, ask:
+- If neither `.env` nor `.env.local` exists, ask:
   - Question: "This setup will create a `.env` file containing Auth0 credentials (domain and client ID). Do you want to proceed?"
   - Options: "Yes, create .env" / "No, I'll configure it manually"
 
-- If `.env` **already exists**, ask:
-  - Question: "A `.env` file already exists and may contain secrets unrelated to Auth0. This setup will append Auth0 credentials to it without modifying existing content. Do you want to proceed?"
-  - Options: "Yes, append to existing .env" / "No, I'll update it manually"
+- If `.env.local` or `.env` **already exists**, ask:
+  - Question: "An env file already exists and may contain secrets unrelated to Auth0. This setup will append Auth0 credentials to `.env.local` (if present, since it overrides `.env`) or `.env`, without modifying existing content. Do you want to proceed?"
+  - Options: "Yes, append to the existing env file" / "No, I'll update it manually"
 
 **Do not proceed with writing to `.env` unless the user selects the confirmation option.**
 
@@ -903,7 +892,7 @@ Then ask the user for explicit confirmation before proceeding — do not continu
 if ! command -v auth0 &> /dev/null; then
   echo "Installing Auth0 CLI..."
   if [[ "$OSTYPE" == "darwin"* ]]; then
-    brew install auth0/auth0-cli/auth0
+    brew install auth0
   elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
     curl -sSfL https://raw.githubusercontent.com/auth0/auth0-cli/main/install.sh | sh -s -- -b /usr/local/bin
   else
@@ -934,50 +923,71 @@ if ! auth0 tenants list &> /dev/null; then
   echo "✅ Successfully logged in to Auth0!"
 fi
 
-# Detect env var prefix from project
-if grep -q '"vite"' package.json 2>/dev/null; then
-  PREFIX="VITE_AUTH0"
-elif grep -q '"react-scripts"' package.json 2>/dev/null; then
-  PREFIX="REACT_APP_AUTH0"
+# qs setup replaces an existing .env (and Vite lets .env.local override it), so use it
+# only for a Vite project with neither file yet.
+if [ ! -f .env ] && [ ! -f .env.local ] && { [ -f vite.config.ts ] || [ -f vite.config.js ] || [ -f vite.config.mjs ]; }; then
+  if ! auth0 qs setup --app --framework vanilla-javascript --build-tool vite --type spa --port 5173; then
+    echo "❌ auth0 qs setup failed"
+    exit 1
+  fi
+  echo "In the Dashboard, check that the new app has the Refresh Token grant and Refresh Token Rotation enabled (needed for useRefreshTokens: true)."
 else
-  PREFIX="VITE_AUTH0"  # Default to Vite
-fi
+  # Detect env var prefix from project
+  if grep -q '"vite"' package.json 2>/dev/null; then
+    PREFIX="VITE_AUTH0"
+  elif grep -q '"react-scripts"' package.json 2>/dev/null; then
+    PREFIX="REACT_APP_AUTH0"
+  else
+    PREFIX="VITE_AUTH0"  # Default to Vite
+  fi
 
-# List apps and prompt for selection
-echo "Your Auth0 applications:"
-auth0 apps list
+  # List apps and prompt for selection
+  echo "Your Auth0 applications:"
+  auth0 apps list
 
-read -p "Enter your Auth0 app ID (or press Enter to create a new one): " APP_ID
+  read -p "Enter your Auth0 app ID (or press Enter to create a new one): " APP_ID
 
-if [ -z "$APP_ID" ]; then
-  echo "Creating new Auth0 SPA application..."
-  APP_NAME="${PWD##*/}-spa"
-  APP_ID=$(auth0 apps create \
-    --name "$APP_NAME" \
-    --type spa \
-    --auth-method None \
-    --callbacks "http://localhost:3000,http://localhost:5173" \
-    --logout-urls "http://localhost:3000,http://localhost:5173" \
-    --origins "http://localhost:3000,http://localhost:5173" \
-    --web-origins "http://localhost:3000,http://localhost:5173" \
-    --json | grep -o '"client_id":"[^"]*' | cut -d'"' -f4)
-  echo "Created SPA app with ID: $APP_ID"
-fi
+  if [ -z "$APP_ID" ]; then
+    echo "Creating new Auth0 SPA application..."
+    APP_NAME="${PWD##*/}-spa"
+    APP_ID=$(auth0 apps create \
+      --name "$APP_NAME" \
+      --type spa \
+      --auth-method None \
+      --callbacks "http://localhost:3000,http://localhost:5173" \
+      --logout-urls "http://localhost:3000,http://localhost:5173" \
+      --origins "http://localhost:3000,http://localhost:5173" \
+      --web-origins "http://localhost:3000,http://localhost:5173" \
+      --refresh-token '{"rotation_type":"rotating","expiration_type":"expiring"}' \
+      --json-compact | jq -r '.client_id')
+    echo "Created SPA app with ID: $APP_ID"
+  fi
 
-# Get app details
-AUTH0_DOMAIN=$(auth0 apps show "$APP_ID" --json | grep -o '"domain":"[^"]*' | cut -d'"' -f4)
-AUTH0_CLIENT_ID=$(auth0 apps show "$APP_ID" --json | grep -o '"client_id":"[^"]*' | cut -d'"' -f4)
+  # useRefreshTokens: true needs the Refresh Token grant and Refresh Token Rotation on the app
+  APP_JSON=$(auth0 apps show "$APP_ID" --json-compact)
+  if ! echo "$APP_JSON" | jq -e '(.grant_types // []) | index("refresh_token")' > /dev/null; then
+    echo "⚠️  Enable the Refresh Token grant: Dashboard > Applications > $APP_ID > Advanced Settings > Grant Types"
+  fi
+  if [ "$(echo "$APP_JSON" | jq -r '.refresh_token.rotation_type // empty')" != "rotating" ]; then
+    echo "⚠️  Enable Refresh Token Rotation: Dashboard > Applications > $APP_ID > Settings > Refresh Token Rotation"
+  fi
 
-# Append to .env
-cat >> .env << EOF
+  # Get app details and append Auth0 credentials to .env
+  AUTH0_DOMAIN=$(echo "$APP_JSON" | jq -r '.domain')
+  AUTH0_CLIENT_ID=$(echo "$APP_JSON" | jq -r '.client_id')
+
+  # Append to .env.local if it exists (it overrides .env), otherwise to .env
+  TARGET_FILE=$([ -f .env.local ] && echo .env.local || echo .env)
+  cat >> "$TARGET_FILE" << EOF
 ${PREFIX}_DOMAIN=$AUTH0_DOMAIN
 ${PREFIX}_CLIENT_ID=$AUTH0_CLIENT_ID
 EOF
+  echo "Appended to $TARGET_FILE:"
+  echo "  ${PREFIX}_DOMAIN=$AUTH0_DOMAIN"
+  echo "  ${PREFIX}_CLIENT_ID=$AUTH0_CLIENT_ID"
+fi
 
 echo "✅ Auth0 configuration complete!"
-echo "Appended to .env:"
-echo "  ${PREFIX}_DOMAIN=$AUTH0_DOMAIN"
-echo "  ${PREFIX}_CLIENT_ID=$AUTH0_CLIENT_ID"
 ```
 
 #### PowerShell Script (Windows)
@@ -1034,6 +1044,14 @@ if ([string]::IsNullOrEmpty($appId)) {
 # Get credentials
 $appDetails = auth0 apps show $appId --json | ConvertFrom-Json
 
+# useRefreshTokens: true needs the Refresh Token grant and Refresh Token Rotation on the app
+if ($appDetails.grant_types -notcontains "refresh_token") {
+  Write-Host "⚠️  Enable the Refresh Token grant: Dashboard > Applications > $appId > Advanced Settings > Grant Types"
+}
+if ($appDetails.refresh_token.rotation_type -ne "rotating") {
+  Write-Host "⚠️  Enable Refresh Token Rotation: Dashboard > Applications > $appId > Settings > Refresh Token Rotation"
+}
+
 @"
 ${prefix}_DOMAIN=$($appDetails.domain)
 ${prefix}_CLIENT_ID=$($appDetails.client_id)
@@ -1060,7 +1078,7 @@ npm install @auth0/auth0-spa-js
 
 **macOS:**
 ```bash
-brew install auth0/auth0-cli/auth0
+brew install auth0
 ```
 
 **Linux:**
@@ -1160,12 +1178,13 @@ Still, follow these practices:
 
 **Browser doesn't open for login:**
 ```bash
-auth0 login --no-browser
+auth0 login --no-input   # prints the URL and code instead of opening a browser
 ```
 
 **"Not logged in" error:**
 ```bash
-auth0 login --force
+auth0 logout
+auth0 login
 ```
 
 ---

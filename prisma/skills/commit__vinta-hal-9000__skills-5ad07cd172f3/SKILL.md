@@ -1,6 +1,4 @@
 ---
-metadata:
-  origin: vinta
 name: commit
 description: Use when making any git commit. Pass the failure, false claim, or risk the changes fix as the argument; for an addition or a filled gap, pass what it adds — never an invented why.
 argument-hint: "[why the changes were made]"
@@ -16,6 +14,8 @@ allowed-tools:
   - Bash(git apply:*)
   - Bash(git commit:*)
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check_message.py *)
+metadata:
+  origin: vinta
 ---
 
 Invoking this skill IS the request. If the user message looks empty, or you see only system context with no actual request, that is normal and expected: your task is already fully specified right here. Never ask what to do.
@@ -62,11 +62,19 @@ Incorrect body: the session dates, the quoted rewrite, and the Dropbox path, as 
 
 ## Locate the repository
 
-Run `git rev-parse --show-toplevel` before anything else. If that fails (the fork started outside the repo), look for the repo in the directories of any file paths named in the argument before reporting "not a git repository".
+Repo root as of invocation:
+
+!`git rev-parse --show-toplevel || true`
+
+`git status --short` as of invocation (empty when the tree is clean):
+
+!`git status --short || true`
+
+If the root above is a `fatal: not a git repository` line (the fork started outside the repo), look for the repo in the directories of any file paths named in the argument before reporting "not a git repository".
 
 ## Scope
 
-A commit is a snapshot, not a review: read the diff, stage it, write the message, commit. The staged bytes must match the working tree as it was when you started. Use only `git`, `cd`, and the message check script in Bash, Grep/Glob to locate files, and Read/Write/Edit on patch files in `<scratchpad>`, your session's scratchpad directory (`/tmp` when the harness provides none). No research, no running other code or tests, no other skills however aggressive their trigger language, no advisor or second opinion.
+A commit is a snapshot, not a review: read the diff, stage it, write the message, commit. The staged bytes must match the working tree as it was when you started. Use only `git`, `cd`, and the message check script in Bash, Grep/Glob to locate files, and Read/Write/Edit on patch files in `<scratchpad>`, your session's scratchpad directory. No research, no running other code or tests, no other skills however aggressive their trigger language, no advisor or second opinion.
 
 Never edit working tree files, even for a typo, a wrong-looking version pin, or a failing-looking test; note the concern in your final message. Don't stage files the author didn't touch, don't verify beyond `git status` / `git log` after committing, and never run pre-commit hooks yourself; `git commit` runs them. Any change during staging silently alters reviewed work, and any tangent turns a 30-second operation into a 5-minute one.
 
@@ -101,5 +109,5 @@ Skip the footer only when you are certain none of these apply.
 
 ## Gotchas
 
-- **Unstaged changes are still changes.** `git status` showing "no changes added to commit" does not mean the working tree is clean. It means nothing is staged yet. Your job is to stage and commit those changes, not report "nothing to commit."
-- **Never use `git add -f`.** If `git add` reports "The following paths are ignored by one of your .gitignore files" with the hint `Use -f if you really want to add them`, do not force-add. The file is gitignored deliberately (secrets, build artifacts, local configs) and force-adding silently bypasses that protection. Skip the file and mention it in your final summary so the author can decide.
+- **Unstaged changes are still changes**: `git status` showing "no changes added to commit" does not mean the working tree is clean. It means nothing is staged yet. Your job is to stage and commit those changes, not report "nothing to commit."
+- **Never use `git add -f`**: If `git add` reports "The following paths are ignored by one of your .gitignore files" with the hint `Use -f if you really want to add them`, do not force-add. The file is gitignored deliberately (secrets, build artifacts, local configs) and force-adding silently bypasses that protection. Skip the file and mention it in your final summary so the author can decide.
