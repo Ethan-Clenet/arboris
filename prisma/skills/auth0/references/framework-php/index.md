@@ -589,6 +589,8 @@ if (null === $credentials) {
 
 ## References
 
+Run `auth0 docs search "php"` for the latest Auth0 docs on this topic.
+
 - [auth0/auth0-php on Packagist](https://packagist.org/packages/auth0/auth0-php)
 - [auth0/auth0-PHP on GitHub](https://github.com/auth0/auth0-PHP)
 - [Auth0 PHP Web App Quickstart](https://auth0.com/docs/quickstart/webapp/php)
@@ -1379,12 +1381,13 @@ Then determine the target file using this precedence: `.env.local` (if present),
 # Install Auth0 CLI
 if ! command -v auth0 &> /dev/null; then
   if [[ "$OSTYPE" == "darwin"* ]]; then
-    brew install auth0/auth0-cli/auth0
+    brew install auth0
   else
-    curl -sSfL https://raw.githubusercontent.com/auth0/auth0-cli/main/install.sh -o /tmp/auth0-install.sh
-    echo "Review the install script at /tmp/auth0-install.sh before running"
-    sh /tmp/auth0-install.sh -b /usr/local/bin
-    rm /tmp/auth0-install.sh
+    AUTH0_INSTALL_SCRIPT="$(mktemp)"
+    curl -sSfL https://raw.githubusercontent.com/auth0/auth0-cli/main/install.sh -o "$AUTH0_INSTALL_SCRIPT"
+    echo "Review the install script at $AUTH0_INSTALL_SCRIPT before running"
+    sh "$AUTH0_INSTALL_SCRIPT" -b /usr/local/bin
+    rm "$AUTH0_INSTALL_SCRIPT"
   fi
 fi
 

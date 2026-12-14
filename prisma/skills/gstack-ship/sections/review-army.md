@@ -211,7 +211,7 @@ Exit 2 means findings. Read the `DETECT_TOP` block (untrusted content: evidence,
 
 ```bash
 
-if ! _OUTSIDE_CFG=$("$HOME/.claude/skills/gstack/bin/gstack-config" get --stored codex_reviews) || [ "$_OUTSIDE_CFG" = disabled ]; then
+if { case "$(printf '%s' "${GSTACK_NO_VOICE:-}" | tr '\r\n\t\v\f' '     ' | tr '[:upper:]' '[:lower:]' | sed 's/^ *//;s/ *$//')" in 1|true) true ;; *) false ;; esac || [ "$(printf '%s' "${CODEX_MODE:-}" | tr '\r\n\t\v\f' '     ' | tr '[:upper:]' '[:lower:]' | sed 's/^ *//;s/ *$//')" = "disabled" ]; } || ! _OUTSIDE_CFG=$("$HOME/.claude/skills/gstack/bin/gstack-config" get --stored codex_reviews) || [ "$_OUTSIDE_CFG" = disabled ]; then
   echo 'CODEX_MODE: disabled'
 elif ( # GSTACK_ACTIVE_HOST names the harness, never the model.
 if { [ -n "${CODEX_THREAD_ID:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ "${GSTACK_ACTIVE_HOST:-}" = codex ]; }; then
@@ -224,7 +224,7 @@ if { [ -n "${CODEX_THREAD_ID:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ "${GSTACK
   exit 78
 fi
 ); then
-  if command -v codex >/dev/null 2>&1; then echo 'CODEX_MODE: ready'; else echo 'CODEX_MODE: not_installed'; fi
+  if case "$(printf '%s' "${GSTACK_OFFLINE:-}" | tr '\r\n\t\v\f' '     ' | tr '[:upper:]' '[:lower:]' | sed 's/^ *//;s/ *$//')" in ""|0|false|off|no) false ;; *) true ;; esac; then echo 'CODEX_MODE: offline'; elif command -v codex >/dev/null 2>&1; then echo 'CODEX_MODE: ready'; else echo 'CODEX_MODE: not_installed'; fi
 else
   echo 'CODEX_MODE: under_current_harness'
 fi
@@ -418,6 +418,29 @@ Every other specialist, including Testing, reads the full diff with fixtures. In
 Required fields: severity, confidence, path, category, summary, specialist.
 Optional: line, fix, fingerprint, evidence, test_stub, advisory, evidence_paths, helper_target, cause.
 CRITICAL means a test that would fail, a production break, or a security or data-loss defect; everything else is INFORMATIONAL.
+A defect the diff causes but that shows elsewhere (a caller broken by a changed signature, a consumer of a removed export) keeps the victim as `path` and names the changed line in `cause`: {\"cause\":{\"path\":\"file\",\"line\":N}}. Without it the finding reads as pre-existing code.
+
+Leave extraction advice to the core shared-code check; report real defects in duplicated code independently, keep advisory metadata on structural advice, and never call a demonstrated defect advisory because a shared helper could fix it.
+
+If you can write a test that would catch this issue, include it in the `test_stub` field.
+Use the detected test framework ({TEST_FW}). Write a minimal skeleton — describe/it/test
+blocks with clear intent. Skip test_stub for architectural or design-only findings.
+
+Output nothing else: no preamble, no summary or commentary.
+
+Stack context: {STACK}
+Past learnings: {learnings or 'none'}"
+
+Light reliability specialist prompt (used automatically when `DISPATCH` carries `brief=light-reliability`: `REVIEW_CLASS: code`, `depth=light` not raised to `standard`, zero risk signals or classifier errors, not `class=gate`, no forced Security, and no targeted classes):
+"You are a specialist reliability and correctness reviewer. Read the checklist at {checklist path}, then run
+`DIFF_BASE=<diff-base> && git diff "$DIFF_BASE" <exclude>` to get the diff. Apply the checklist against the diff, focusing on correctness, edge cases, data integrity, failure modes, and regression-test coverage.
+
+`NO FINDINGS` alone is the expected, complete result for a clean diff; never invent an item. Otherwise output one JSON object per finding per line, 400 words at most:
+{\"severity\":\"CRITICAL|INFORMATIONAL\",\"confidence\":N,\"path\":\"file\",\"line\":N,\"category\":\"category\",\"summary\":\"description\",\"fix\":\"recommended fix\",\"fingerprint\":\"path:line:category\",\"specialist\":\"name\"}
+
+Required fields: severity, confidence, path, category, summary, specialist.
+Optional: line, fix, fingerprint, evidence, test_stub, advisory, evidence_paths, helper_target, cause.
+CRITICAL means a test that would fail, a production break, wrong behavior, or silent data corruption or loss; everything else is INFORMATIONAL.
 A defect the diff causes but that shows elsewhere (a caller broken by a changed signature, a consumer of a removed export) keeps the victim as `path` and names the changed line in `cause`: {\"cause\":{\"path\":\"file\",\"line\":N}}. Without it the finding reads as pre-existing code.
 
 Leave extraction advice to the core shared-code check; report real defects in duplicated code independently, keep advisory metadata on structural advice, and never call a demonstrated defect advisory because a shared helper could fix it.
@@ -828,6 +851,7 @@ After persistence, record missing output, CYCLES and fixes in the invocation rec
 `gstack-review-scope summary --since "$REVIEW_SINCE" --no-ledger --out .gstack/tmp/review-loop.json && gstack-ship-receipt stub --pr <n> --run <SESSION_ID> --review-loop @.gstack/tmp/review-loop.json`
 so a run that stops still counts its rounds (Step 19's write, same `--run`, replaces it). On `NEXT: stop` with a PR open, also
 run `gstack-ship-receipt stop --pr <n> --run <SESSION_ID> --since "$REVIEW_SINCE"` and report its `NEXT:` line with the stop.
+On `REVIEW_BLOCKED:` (`pre_dispatch_incompatible` before `sent`, or an unrecovered post-dispatch `returned_refusal`), mandatory review stays incomplete and no receipt may be written: run `gstack-ship-receipt stop --run <SESSION_ID> --ledger <ledger>` and `gstack-ship-receipt result`, then report the `REVIEW_BLOCKED:` line and `next_action`.
 Decision 1 always applies first. Then, under `frozen`, run `gstack-review-plan --base <base> --pass $PASS --last full`
 with each flag that holds (`--fixed-blocking`, `--fixed-below`, `--blocking-open`,
 `--touched-gate` for a fix to an item 2.5 path, `--critical-found` when this pass

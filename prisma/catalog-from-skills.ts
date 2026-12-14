@@ -153,17 +153,22 @@ export function normalizePublisher(raw: string): string {
   return value
 }
 
+/** Valeurs YAML `origin:` qui sont du code (ex. `env.PASSKEY_ORIGIN?.split(...)`), pas un éditeur. */
+function isCodeLikeOrigin(value: string): boolean {
+  return /[?=()]|https?:\/\/|env\.|split\(/.test(value)
+}
+
 function parseYamlOrigin(frontmatter: string): string | null {
   const metaBlock = frontmatter.match(/^metadata:\s*\r?\n((?:[ \t]+.+\r?\n?)*)/m)
   if (metaBlock) {
     const fromMeta = metaBlock[1].match(/^[ \t]+origin:\s*(.+)$/m)?.[1]
-    if (fromMeta) {
+    if (fromMeta && !isCodeLikeOrigin(fromMeta)) {
       const normalized = normalizePublisher(fromMeta)
       return normalized || null
     }
   }
   const topLevel = frontmatter.match(/^origin:\s*(.+)$/m)?.[1]
-  if (!topLevel) return null
+  if (!topLevel || isCodeLikeOrigin(topLevel)) return null
   const normalized = normalizePublisher(topLevel)
   return normalized || null
 }

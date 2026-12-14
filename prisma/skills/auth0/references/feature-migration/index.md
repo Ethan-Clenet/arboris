@@ -73,10 +73,10 @@ Import users via Dashboard, CLI, or Management API.
 
 **Quick start:**
 ```bash
-# Via Auth0 CLI
-auth0 api post "jobs/users-imports" \
-  --data "connection_id=con_ABC123" \
-  --data "users=@users.json"
+# Via Auth0 CLI (handles multipart upload; pipe the file so large imports don't hit the argument size limit)
+cat users.json | auth0 users import \
+  --connection-name "Username-Password-Authentication" \
+  --upsert
 ```
 
 **For detailed instructions, see the sections below:**
@@ -203,6 +203,8 @@ All of this lives in the one `auth0` skill — just describe what you need (e.g.
 
 
 ## References
+
+Run `auth0 docs search "bulk user import"` for the latest Auth0 docs on this topic.
 
 - [Auth0 User Migration Documentation](https://auth0.com/docs/manage-users/user-migration)
 - [Bulk User Import](https://auth0.com/docs/manage-users/user-migration/bulk-user-imports)
@@ -937,11 +939,11 @@ const login = () => window.location.href = '/api/auth/login';
 ## References
 
 - [Auth0 React SDK](https://auth0.com/docs/libraries/auth0-react)
-- [Auth0 Next.js SDK](https://auth0.com/docs/libraries/nextjs)
-- [Auth0 Vue SDK](https://auth0.com/docs/libraries/auth0-vue)
-- [Auth0 Angular SDK](https://auth0.com/docs/libraries/auth0-angular)
-- [Auth0 React Native SDK](https://auth0.com/docs/libraries/react-native-auth0)
-- [Express OpenID Connect](https://auth0.com/docs/libraries/express-openid-connect)
+- [Auth0 Next.js SDK](https://auth0.com/docs/quickstart/webapp/nextjs)
+- [Auth0 Vue SDK](https://auth0.com/docs/quickstart/spa/vuejs)
+- [Auth0 Angular SDK](https://auth0.com/docs/quickstart/spa/angular)
+- [Auth0 React Native SDK](https://auth0.com/docs/quickstart/native/react-native)
+- [Express OpenID Connect](https://auth0.com/docs/quickstart/webapp/express)
 
 ---
 
@@ -1275,7 +1277,7 @@ Auth0 supports these password hashing algorithms:
 **Prerequisites:**
 ```bash
 # Install Auth0 CLI
-brew install auth0/auth0-cli/auth0
+brew install auth0
 
 # Login
 auth0 login
@@ -1283,13 +1285,13 @@ auth0 login
 
 **Import users:**
 ```bash
-# Get connection ID
+# Get connection name
 auth0 connections list
 
-# Import users
-auth0 api post "jobs/users-imports" \
-  --data "connection_id=con_ABC123" \
-  --data "users=@users.json"
+# Import users (--connection-name takes the connection name, not the ID)
+cat users.json | auth0 users import \
+  --connection-name "Username-Password-Authentication" \
+  --upsert
 ```
 
 **Check import status:**
@@ -1475,11 +1477,9 @@ curl "https://YOUR_DOMAIN.auth0.com/api/v2/jobs/{job-id}/errors" \
 # Split into 5000-user chunks
 split -l 5000 users.json users-chunk-
 
-# Import each chunk
+# Import each chunk (each file must be a valid JSON array of users)
 for file in users-chunk-*; do
-  auth0 api post "jobs/users-imports" \
-    --data "connection_id=con_ABC123" \
-    --data "users=@$file"
+  cat "$file" | auth0 users import --connection-name "Username-Password-Authentication" --upsert
 done
 ```
 
@@ -1507,19 +1507,17 @@ Track migration for each user:
 
 ```bash
 # Get total users in Auth0
-auth0 users list --number 1
+auth0 api get "users?per_page=1&include_totals=true" | jq '.total'
 
-# Or via API
-curl "https://YOUR_DOMAIN.auth0.com/api/v2/users?per_page=1" \
-  -H "Authorization: Bearer YOUR_MGMT_API_TOKEN" \
-  | jq '.total'
+# Spot-check a specific migrated user
+auth0 users search --query "email:user@example.com"
 ```
 
 ### Test Login
 
 ```bash
 # Test user can login
-auth0 test login --client-id YOUR_CLIENT_ID
+auth0 test login YOUR_CLIENT_ID
 ```
 
 ### Verify Password Hashes Work

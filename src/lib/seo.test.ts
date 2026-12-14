@@ -96,6 +96,10 @@ describe('isIndexableSkill', () => {
       }),
     ).toBe(false)
   })
+
+  it('indexe convex-auth sans origin (éditeur vide = first-party)', () => {
+    expect(isIndexableSkill({ id: 'convex-auth', score: 88, publisher: null })).toBe(true)
+  })
 })
 
 describe('SITEMAP_INCLUDE_SKILL_PAGES', () => {

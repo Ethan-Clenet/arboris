@@ -9,7 +9,7 @@ metadata:
   origin: Nous Research
   hermes:
     tags: [Meetings, Action-Items, Follow-Up, Productivity]
-    related_skills: [teams-meeting-pipeline, google-workspace]
+    related_skills: [teams-meeting-pipeline]
 ---
 
 # Meeting Action Items

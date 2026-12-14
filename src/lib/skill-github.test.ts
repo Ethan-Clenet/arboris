@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import skillsLock from '../../skills-lock.json' with { type: 'json' }
@@ -130,6 +130,38 @@ describe('resolveSkillGithubUrl', () => {
     expect(src.kind).toBe('mirror')
     expect(src.repo).toBe('affaan-m/ECC')
     expect(src.url).toContain('/prisma/skills/agent-eval')
+  })
+
+  it('épinglé coderabbit-code-review sur skills/coderabbit-review', () => {
+    const lock = skillsLock as {
+      skills: Record<string, { source: string; skillPath: string; commit?: string }>
+    }
+    const entry = lock.skills['coderabbit-code-review']
+    expect(entry.source).toBe('coderabbitai/skills')
+    expect(entry.skillPath).toBe('skills/coderabbit-review/SKILL.md')
+    expect(entry.commit).toMatch(/^[a-f0-9]{40}$/)
+    const refs = join(process.cwd(), 'prisma/skills/coderabbit-code-review/references')
+    for (const file of ['fixes.md', 'local-review.md', 'pr-feedback.md'] as const) {
+      expect(existsSync(join(refs, file))).toBe(true)
+    }
+  })
+
+  it('épinglé python-appservice-deploy sur azure-appservice-deploy (renommage amont)', () => {
+    const lock = skillsLock as {
+      skills: Record<string, { source: string; skillPath: string; commit?: string }>
+    }
+    const id =
+      'python-appservice-deploy__microsoft-github-copilot-for-azure__plugins-azure-skills-skills-58d6012825c6'
+    const entry = lock.skills[id]
+    expect(entry.source).toBe('microsoft/GitHub-Copilot-for-Azure')
+    expect(entry.skillPath).toBe('plugins/azure-skills/skills/azure-appservice-deploy/SKILL.md')
+  })
+
+  it('convex-auth n’a plus un origin code dans le YAML', () => {
+    const md = readFileSync(join(process.cwd(), 'prisma/skills/convex-auth/SKILL.md'), 'utf-8')
+    expect(md).not.toMatch(/origin:\s*env\.PASSKEY_ORIGIN/)
+    const fm = md.slice(3, md.indexOf('\n---', 3))
+    expect(fm).not.toMatch(/^[ \t]*origin:/m)
   })
 
   it('pointe les skills Yunt vers le catalogue Academy (pas affaan-m/ECC)', () => {

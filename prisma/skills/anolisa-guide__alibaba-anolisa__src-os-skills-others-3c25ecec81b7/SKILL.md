@@ -1,9 +1,9 @@
 ---
-metadata:
-  origin: Alibaba
 name: anolisa-guide
 version: 1.0.0
 description: Use this skill when the user asks about ANOLISA, Alibaba Cloud Linux 4 Agentic Edition, cosh, Copilot Shell, AgentSecCore, AgentSight, Tokenless, ws-ckpt, OS Skills, or any component of ANOLISA. This includes questions about usage, configuration, commands, free quota, billing, pricing, authentication, or how to use specific features like switching to bash, token optimization, checkpoint rollback, security features, or deploying OpenClaw/Claude Code.
+metadata:
+  origin: Alibaba
 ---
 
 # ANOLISA 用户帮助助手

@@ -18,10 +18,10 @@ Past about twelve entries, group them under `##` headings by the subject a reade
 - Instructions for every project: `~/.claude/CLAUDE.md`.
 - Instructions for particular paths: a `paths:`-scoped file in `.claude/rules/` or `~/.claude/rules/`.
 
-For `CLAUDE.md` destinations, apply the keep bar from the `refactor-agents-md` skill. When creating a scoped rule, fetch the [path-specific rules guide](https://code.claude.com/docs/en/memory#path-specific-rules) for its frontmatter syntax.
+For `CLAUDE.md` destinations, apply what the `refactor-agents-md` skill requires of a keep at that level. When creating a scoped rule, fetch the [path-specific rules guide](https://code.claude.com/docs/en/memory#path-specific-rules) for its frontmatter syntax.
 
 ## Decisions and application
 
 Use `AskUserQuestion` for contradictory claims and verdict selections, or plain text when unavailable. For multiple selections, use its multi-select support when available.
 
-Apply selected edits directly. Delete a topic file and its index entry together; repoint or remove incoming links. Re-read the affected files, rerun the check script, and verify that all selected verdicts landed.
+Apply selected edits directly. Delete a topic file and its index entry together; repoint or remove incoming links. Rerun the check script and verify that all selected verdicts landed.

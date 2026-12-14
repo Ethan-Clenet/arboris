@@ -21,7 +21,7 @@ check_docs.py - ANOLISA 文档时效性检查和选择脚本
 import os
 import sys
 import subprocess
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
@@ -41,7 +41,7 @@ STATIC_DIR = SCRIPT_DIR.parent / "reference"
 
 
 def get_crawl_time(filepath: Path) -> datetime | None:
-    """从文件中提取爬取时间"""
+    """从文件中提取爬取时间，并转换成 UTC。"""
     try:
         content = filepath.read_text(encoding='utf-8')
         for line in content.split('\n')[:10]:
@@ -54,15 +54,26 @@ def get_crawl_time(filepath: Path) -> datetime | None:
                 if len(parts) >= 2:
                     time_str = parts[1].strip().split('|')[0].strip()
                     try:
-                        return datetime.strptime(time_str, "%Y-%m-%d %H:%M:%S")
+                        crawl_time = datetime.strptime(time_str, "%Y-%m-%d %H:%M:%S")
                     except ValueError:
                         try:
-                            return datetime.fromisoformat(time_str)
-                        except:
-                            pass
+                            crawl_time = datetime.fromisoformat(time_str)
+                        except ValueError:
+                            continue
+                    # Naive legacy timestamps are local; ISO offsets identify exact instants.
+                    return crawl_time.astimezone(timezone.utc)
         return None
     except Exception:
         return None
+
+
+def _format_crawl_time(stamp: datetime, fmt: str) -> str:
+    """Keep cache diagnostics usable outside the local clock's range."""
+    try:
+        return stamp.astimezone().strftime(fmt)
+    except (OSError, OverflowError, ValueError):
+        # get_crawl_time normalizes every parsed timestamp to UTC.
+        return stamp.strftime(fmt) + " UTC"
 
 
 def check_freshness(directory: Path) -> tuple[bool | None, str]:
@@ -74,7 +85,7 @@ def check_freshness(directory: Path) -> tuple[bool | None, str]:
     if len(md_files) < 13:
         return None, f"文档不完整（{len(md_files)}/13）"
     
-    now = datetime.now()
+    now = datetime.now(timezone.utc)
     threshold = now - timedelta(days=MAX_DAYS)
     
     newest_time = None
@@ -84,7 +95,7 @@ def check_freshness(directory: Path) -> tuple[bool | None, str]:
             continue
         # A future date cannot establish when a page was actually refreshed.
         if crawl_time > now:
-            return False, f"文档时间戳晚于当前时间（{crawl_time.strftime('%Y-%m-%d %H:%M:%S')}）"
+            return False, f"文档时间戳晚于当前时间（{_format_crawl_time(crawl_time, '%Y-%m-%d %H:%M:%S')}）"
         if newest_time is None or crawl_time > newest_time:
             newest_time = crawl_time
     
@@ -93,9 +104,9 @@ def check_freshness(directory: Path) -> tuple[bool | None, str]:
     
     if newest_time < threshold:
         days_old = (now - newest_time).days
-        return False, f"文档过期（{newest_time.strftime('%Y-%m-%d')}，已 {days_old} 天）"
+        return False, f"文档过期（{_format_crawl_time(newest_time, '%Y-%m-%d')}，已 {days_old} 天）"
     
-    return True, f"文档时效性良好（{newest_time.strftime('%Y-%m-%d')}）"
+    return True, f"文档时效性良好（{_format_crawl_time(newest_time, '%Y-%m-%d')}）"
 
 
 def get_venv_python() -> Path:
@@ -219,7 +230,8 @@ def main():
         print(f"[静态过期] {msg}")
     
     # 2. 检查用户缓存目录
-    if CACHE_DIR.exists():
+    cache_ready = False
+    if CACHE_DIR.is_dir():
         fresh, msg = check_freshness(CACHE_DIR)
         
         if fresh:
@@ -230,15 +242,17 @@ def main():
         
         # 缓存过期，更新缓存
         print(f"[缓存过期] {msg}")
-        if run_crawl(CACHE_DIR):
-            print(CACHE_DIR)
-            return 0
-    
-    # 3. 需要创建缓存并更新
-    print("[创建缓存] 正在准备文档...")
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    
-    if run_crawl(CACHE_DIR):
+        cache_ready = True
+    else:
+        # 3. 需要创建缓存并更新
+        print("[创建缓存] 正在准备文档...")
+        try:
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            cache_ready = True
+        except OSError as e:
+            print(f"[失败] 无法创建缓存目录: {e}")
+
+    if cache_ready and run_crawl(CACHE_DIR):
         print(CACHE_DIR)
         return 0
     
