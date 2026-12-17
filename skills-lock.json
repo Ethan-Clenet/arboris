@@ -2676,6 +2676,27 @@
       "skillPath": "skills/coderabbit-review/SKILL.md",
       "commit": "218590c03ecb1eee32e457870d90234656d591e4",
       "computedHash": "1b24b550cd1f482280c402515db5041b27be555c339e7dd5faf5a9fb01e5b03f"
+    },
+    "ffmpeg-skill": {
+      "source": "kajisho5/ffmpeg-skill",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "commit": "738ed63beeaa54e8769c7e771afd0d796ee2ab27",
+      "computedHash": "f63f950327dd747f4bc709f559a436bb3ae5a6150e7b419829d3a78d6c9a8a1f"
+    },
+    "stitch-site-md": {
+      "source": "google-labs-code/stitch-skills",
+      "sourceType": "github",
+      "skillPath": "plugins/stitch-utilities/skills/site-md/SKILL.md",
+      "commit": "10b1e077b1f59054af29a3bce87988741f4784e3",
+      "computedHash": "a182f937adb2ac4dc7c6a67c026b7ce8f7871893ab915000ed85548484133578"
+    },
+    "astryx": {
+      "source": "meta/astryx",
+      "sourceType": "github",
+      "skillPath": "plugins/astryx/skills/astryx/SKILL.md",
+      "commit": "238285f0ce62533c3f270e30ca321181bd2c00c1",
+      "computedHash": "c7dad254e67b83e0f2e39638da8115253f0fde7230c6a386861172021855fca6"
     }
   }
 }

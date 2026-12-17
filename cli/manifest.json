@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T00:37:07.552Z",
+  "generatedAt": "2026-12-17T17:15:20.540Z",
   "stacks": [
     {
       "id": "node",
@@ -392,6 +392,7 @@
     "ast-grep__nousresearch-hermes-agent__optional-skills-software-development-e2f199af9c6c",
     "ast-visitor-pattern__prisma-prisma__skills-contrib-535547beca88",
     "ast-visitor-pattern__prisma-prisma-next__skills-contrib-535547beca88",
+    "astryx",
     "asyncer__fastapi-asyncer__asyncer-agents-skills-a1514b315fa9",
     "at-dispatch-v2__pytorch-pytorch__claude-skills-d49f1bf4fde6",
     "at-risk-clients__microsoft-aibast-agents-library__solutions-client-health-score-manual-skills-e28523e07f2a",
@@ -1120,6 +1121,7 @@
     "fastapi-patterns",
     "fastmcp__nousresearch-hermes-agent__optional-skills-mcp-5af25171c88d",
     "fetch-and-send-data__dotnet-skills__plugins-dotnet-blazor-skills-afdcd209eb86",
+    "ffmpeg-skill",
     "figma-code-connect",
     "figma-create-new-file",
     "figma-design-to-code",
@@ -2466,6 +2468,7 @@
     "stitch-react-native",
     "stitch-remotion",
     "stitch-shadcn-ui",
+    "stitch-site-md",
     "stitch-taste-design",
     "stock-alerts__microsoft-aibast-agents-library__solutions-inventory-visibility-manual-skills-d01ede7dd00a",
     "stocks__nousresearch-hermes-agent__optional-skills-finance-9a042ab258b9",
@@ -2880,6 +2883,7 @@
       "azure-kubernetes__microsoft-github-copilot-for-azure__plugins-azure-skills-skills-b41c6e0d91c2",
       "azure-kusto-graph__microsoft-github-copilot-for-azure__plugins-azure-kusto-graph-skills-skills-6b5a2360a060",
       "azure-kusto-irql-graph__microsoft-github-copilot-for-azure__plugins-azure-kusto-graph-skills-skills-268bd18c8386",
+      "azure-prepare__microsoft-github-copilot-for-azure__plugins-azure-skills-skills-140f60df37df",
       "azure-resource-lookup__microsoft-github-copilot-for-azure__plugins-azure-skills-skills-fa00af5df3cb",
       "azure-resource-visualizer__microsoft-github-copilot-for-azure__plugins-azure-skills-skills-8a56445b86d5",
       "azure-validate__microsoft-github-copilot-for-azure__plugins-azure-skills-skills-c18307bbead4",
@@ -3061,6 +3065,7 @@
       "migrating-spa-services-to-spa-proxy__microsoft-upgrade-agent-plugins__plugins-upgrade-agent-extenders-upgrade-dotnet-upgrade-skills-lazy-libraries-8588cc0e98ef",
       "minor-release__storybookjs-storybook__agents-skills-33f020c4a6f8",
       "minor-release__storybookjs-storybook__claude-skills-727b9c9f3154",
+      "mkt-ai-seo",
       "mkt-video",
       "mlclaw__huggingface-mlclaw__agents-skills-48bbceb6af00",
       "multithreaded-task-migration__dotnet-dotnet__src-msbuild-plugins-mt-migration-skills-3bc527578dd0",
@@ -3136,6 +3141,7 @@
       "publish-npm-version__prisma-prisma__skills-contrib-82d1c2417cc4",
       "publish-npm-version__prisma-prisma-cli__skills-contrib-82d1c2417cc4",
       "publish-npm-version__prisma-prisma-next__skills-contrib-82d1c2417cc4",
+      "python-appservice-deploy__microsoft-github-copilot-for-azure__plugins-azure-skills-skills-58d6012825c6",
       "python-debugpy__nousresearch-hermes-agent__skills-software-development-2e99bd747fba",
       "pytorch-lightning__nousresearch-hermes-agent__optional-skills-mlops-08690a1cdfeb",
       "qmd__nousresearch-hermes-agent__optional-skills-research-1f6220982cc9",
@@ -3166,6 +3172,7 @@
       "scrollytelling-data__microsoft-cat-agent-skills__submissions-3efa4060e054",
       "scrub-issue__pytorch-pytorch__claude-skills-e9eb72b1cb74",
       "search-first",
+      "security-audit",
       "security-review__microsoft-power-platform-skills__plugins-power-pages-skills-635c1e1c4546",
       "set-app-registration-native__microsoft-power-platform-skills__plugins-mobile-apps-skills-6b8ed49f1c1d",
       "setup__microsoft-power-platform-skills__plugins-power-automate-skills-dcbaf5be6feb",
@@ -3429,6 +3436,7 @@
       "agent-sort",
       "agents-sdk",
       "ai-code-mode__tanstack-ai__packages-ai-code-mode-skills-0e94bff81962",
+      "ai-core__tanstack-ai__packages-ai-skills-7d55d561d2b9",
       "ai-mcp__tanstack-ai__packages-ai-mcp-skills-19179ce4b34a",
       "ai-regression-testing",
       "ai-sandbox__tanstack-ai__packages-ai-sandbox-skills-c28ab0a3a0ba",
@@ -4126,6 +4134,7 @@
       "kotlin-testing",
       "minecraft-modpack-server__nousresearch-hermes-agent__optional-skills-gaming-8dcaf8d4d211",
       "prompt-optimizer",
+      "python-appservice-deploy__microsoft-github-copilot-for-azure__plugins-azure-skills-skills-58d6012825c6",
       "quarkus-patterns",
       "quarkus-security",
       "quarkus-tdd",
@@ -4163,6 +4172,7 @@
       "java-coding-standards",
       "jpa-patterns",
       "prompt-optimizer",
+      "python-appservice-deploy__microsoft-github-copilot-for-azure__plugins-azure-skills-skills-58d6012825c6",
       "springboot-patterns",
       "springboot-security",
       "springboot-tdd",
@@ -4349,6 +4359,7 @@
       "pytorch-runners-routing__pytorch-ci-infra__osdc-claude-skills-c50564c293a5",
       "quarkus-security",
       "serving-llms-vllm__nousresearch-hermes-agent__optional-skills-mlops-inference-ca7ebc6e66ee",
+      "spellcheck",
       "testing-standards__alibaba-loongcollector__skills-d9f912b91e76",
       "uncloud",
       "yunt-docker-compose"
@@ -7222,6 +7233,9 @@
       "write-the-docs__supabase-supabase__agents-skills-fe2d330cef27",
       "writing-migration-guides__supabase-supabase-swift__claude-skills-04b4fad01e92"
     ],
+    "Meta": [
+      "astryx"
+    ],
     "FastAPI": [
       "asyncer__fastapi-asyncer__asyncer-agents-skills-a1514b315fa9",
       "fastapi__fastapi-fastapi__fastapi-agents-skills-a2801e561c60",
@@ -7423,9 +7437,6 @@
       "context7-mcp__upstash-context7__skills-4bd9b07b8b1f",
       "find-docs__upstash-context7__skills-8e15aabd3565"
     ],
-    "localhost:3000 for next dev": [
-      "convex-auth"
-    ],
     "Cypress": [
       "cy-ui-illustration__cypress-io-cypress-design__agents-skills-c29b9ea348b4",
       "cypress-author__cypress-io-ai-toolkit__skills-f7f2bc4eede4",
@@ -7511,8 +7522,12 @@
       "stitch-react-native",
       "stitch-remotion",
       "stitch-shadcn-ui",
+      "stitch-site-md",
       "stitch-taste-design",
       "upload-to-stitch"
+    ],
+    "kajisho5": [
+      "ffmpeg-skill"
     ],
     "Figma": [
       "figma-code-connect",
