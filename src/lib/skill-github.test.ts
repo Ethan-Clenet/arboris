@@ -132,6 +132,60 @@ describe('resolveSkillGithubUrl', () => {
     expect(src.url).toContain('/prisma/skills/agent-eval')
   })
 
+  it('épinglé ffmpeg-skill, stitch-site-md et astryx vers leurs dépôts officiels', () => {
+    const lock = skillsLock as {
+      skills: Record<string, { source: string; skillPath: string; commit?: string; computedHash?: string }>
+    }
+
+    expect(resolveSkillGithubUrl('ffmpeg-skill')).toEqual({
+      kind: 'upstream',
+      repo: 'kajisho5/ffmpeg-skill',
+      url: 'https://github.com/kajisho5/ffmpeg-skill',
+    })
+    expect(lock.skills['ffmpeg-skill']).toMatchObject({
+      source: 'kajisho5/ffmpeg-skill',
+      skillPath: 'SKILL.md',
+      commit: '738ed63beeaa54e8769c7e771afd0d796ee2ab27',
+    })
+    expect(lock.skills['ffmpeg-skill'].computedHash).toMatch(/^[a-f0-9]{64}$/)
+    const ffmpegMd = readFileSync(join(process.cwd(), 'prisma/skills/ffmpeg-skill/SKILL.md'), 'utf-8')
+    expect(ffmpegMd).toMatch(/^name:\s*ffmpeg-skill$/m)
+    expect(ffmpegMd).toMatch(/origin:\s*kajisho5/)
+    expect(ffmpegMd).not.toMatch(/\.\.\/\.\.\/references\//)
+    expect(existsSync(join(process.cwd(), 'prisma/skills/ffmpeg-skill/references/flags.md'))).toBe(true)
+    expect(existsSync(join(process.cwd(), 'prisma/skills/ffmpeg-skill/scripts'))).toBe(true)
+    expect(existsSync(join(process.cwd(), 'prisma/skills/ffmpeg-skill/templates'))).toBe(true)
+    expect(existsSync(join(process.cwd(), 'prisma/skills/ffmpeg-skill/docs'))).toBe(true)
+
+    expect(resolveSkillGithubUrl('stitch-site-md')).toEqual({
+      kind: 'upstream',
+      repo: 'google-labs-code/stitch-skills',
+      url: 'https://github.com/google-labs-code/stitch-skills',
+    })
+    expect(lock.skills['stitch-site-md']).toMatchObject({
+      source: 'google-labs-code/stitch-skills',
+      skillPath: 'plugins/stitch-utilities/skills/site-md/SKILL.md',
+      commit: '10b1e077b1f59054af29a3bce87988741f4784e3',
+    })
+    const siteMd = readFileSync(join(process.cwd(), 'prisma/skills/stitch-site-md/SKILL.md'), 'utf-8')
+    expect(siteMd).toMatch(/^name:\s*stitch-site-md$/m)
+    expect(siteMd).toMatch(/origin:\s*Stitch/)
+
+    expect(resolveSkillGithubUrl('astryx')).toEqual({
+      kind: 'upstream',
+      repo: 'meta/astryx',
+      url: 'https://github.com/meta/astryx',
+    })
+    expect(lock.skills.astryx).toMatchObject({
+      source: 'meta/astryx',
+      skillPath: 'plugins/astryx/skills/astryx/SKILL.md',
+      commit: '238285f0ce62533c3f270e30ca321181bd2c00c1',
+    })
+    const astryxMd = readFileSync(join(process.cwd(), 'prisma/skills/astryx/SKILL.md'), 'utf-8')
+    expect(astryxMd).toMatch(/^name:\s*astryx$/m)
+    expect(astryxMd).toMatch(/origin:\s*Meta/)
+  })
+
   it('épinglé coderabbit-code-review sur skills/coderabbit-review', () => {
     const lock = skillsLock as {
       skills: Record<string, { source: string; skillPath: string; commit?: string }>
