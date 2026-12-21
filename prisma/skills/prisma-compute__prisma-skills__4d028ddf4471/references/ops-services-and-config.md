@@ -1,6 +1,6 @@
 # ops-services-and-config
 
-Inspect and operate what a deploy created: services, versions, logs, domains, environment variables, databases, and buckets.
+Inspect and operate what a deploy created: services, versions, logs, builds, domains, environment variables, databases, and buckets.
 
 ## Priority
 
@@ -34,7 +34,20 @@ npx prisma service logs api --branch feat-search
 npx prisma service logs api --version-id cpv_123 --from-start
 ```
 
-Logs default to the live version. Use `--version-id` for a failed or stopped version. `SERVICE.LOGS_FAILED` carries the API status; `SERVICE.LOGS_INCOMPLETE` means the page ended early, so rerun. Build output is not here: read the GitHub Actions run, the terminal that ran `deploy`, the `--report` file, or the Console.
+Logs default to the live version. Use `--version-id` for a failed or stopped version. `SERVICE.LOGS_FAILED` carries the API status; `SERVICE.LOGS_INCOMPLETE` means the page ended early, so rerun. Build output is not here; see Builds.
+
+## Builds
+
+A build is one run that built and deployed the app: a Prisma Builds build of a push, a GitHub Actions run of the deploy workflow, or a `prisma deploy` from a machine.
+
+```bash
+npx prisma build list --json
+npx prisma build list --state failed --limit 5
+npx prisma build logs --errors
+npx prisma build logs bld_123 --tail 200
+```
+
+`build logs` reads only GitHub Actions runs. A Prisma Builds build's log is in the Console, and a `prisma deploy` printed its log in the terminal that ran it (and the `--report` file).
 
 ## Versions, Promote, Rollback
 
@@ -68,30 +81,29 @@ npx prisma service domain delete shop.example.com --service web --confirm shop.e
 
 ## Environment Variables
 
-Three layers: production values, preview values shared by every preview branch, and per-branch overrides on top of preview. Production values cannot be branch-scoped.
+A branch receives one variable group: production receives `production`, a preview receives the custom group whose rule matches its Git name, else `preview`. Groups do not inherit from each other. A service's own variables win over its group's.
 
 ```bash
-npx prisma project env list --json
-npx prisma project env list --role preview --json
-npx prisma project env list --branch feat-search --json
-npx prisma project env add STRIPE_KEY --role production        # value read from the shell environment
-npx prisma project env add --file .env.preview --role preview
-npx prisma project env add API_BASE_URL=https://staging.example.com --branch staging
-npx prisma project env update STRIPE_KEY --role production
-npx prisma project env delete STRIPE_KEY --role preview
+npx prisma project variable list --json
+npx prisma project variable list --branch feat-search --json        # what one branch receives, and from where
+npx prisma project variable add STRIPE_KEY --group production       # value read from the shell environment
+npx prisma project variable add --file .env.preview --group preview
+npx prisma project variable update STRIPE_KEY --group production
+npx prisma project variable delete STRIPE_KEY --group preview --confirm STRIPE_KEY
+npx prisma project variable group create staging --equals staging
 ```
 
-- Every write names its scope: `--role production`, `--role preview`, or `--branch <name>`.
-- `add` fails when the key exists in that scope; use `update`.
-- Values are write-only. `list` shows names and metadata, never values, and nothing pulls them back into a `.env`.
+- Every write names its group with `--group`. `add` fails when the key exists in that group; use `update`.
+- Values are write-only. `list` shows keys and where they come from, never values, and nothing pulls them back into a `.env`.
 - Values resolve at deploy time. A change applies on the next deploy (or `promote`).
 - Keys match `[A-Z_][A-Z0-9_]*`; values are non-empty, up to 8 KB.
 - Passing only `KEY` reads the value from the current environment and keeps it out of shell history.
-- `COMPOSER_*` variables belong to the deploy and are rewritten on every deploy. Do not edit them.
+- `COMPOSER_*` variables belong to the deploy. Do not edit them. Since Composer 0.45.0, the variables Composer sets (such as `DATABASE_URL` for a declared database) are stored on each service and win over a group value of the same name.
+- `project env add|update|list|delete` (`--role production|preview`, `--branch <name>`) still works and warns `PROJECT.ENV_SOON_DEPRECATED`. Its `--branch` writes branch overrides (warning `PROJECT.ENV_OVERRIDE_SOON_DEPRECATED`), which win over the group's value until Prisma Cloud removes them; do not add new ones. `project variable list --branch` marks existing ones `Override`. A workspace without variable groups gets `VARIABLE.GROUPS_NOT_ENABLED` from `project variable`; use `project env` there.
 
 ## Databases and Buckets
 
-A Composer app gets its databases and buckets from its module. These commands inspect them or create standalone ones.
+A Composer app gets its databases and buckets from its module. A service deployed without Composer reads its database from an env var such as `DATABASE_URL`. These commands inspect databases and buckets or create standalone ones.
 
 ```bash
 npx prisma postgres list --json
@@ -105,15 +117,17 @@ npx prisma bucket list --json
 npx prisma bucket key create bkt_123 --role read
 ```
 
-`postgres create`, `postgres connection create`, `postgres connection rotate`, and `bucket key create` print credentials exactly once. Store them in the intended secret store immediately and never echo them back. Deleting a database, restoring a backup, or deleting a bucket destroys data; do it only when the user asks, with the exact id as `--confirm`.
+`postgres create`, `postgres connection create`, `postgres connection rotate`, `postgres pitr restore`, and `bucket key create` print credentials exactly once. With `--json`, the Postgres commands return `connectionString` (pooled, for the app) and, when the database has a separate one, `directConnectionString` (for `pg_dump` and other tools that need their own session); the database's branch is `database.branch.id` and `.name`. Store them in the intended secret store immediately and never echo them back. Deleting a database, restoring a backup, or deleting a bucket destroys data; do it only when the user asks, with the exact id as `--confirm`.
+
+To recover data, prefer point-in-time recovery: every plan, Free included, can restore a database as it was at a chosen time (up to about 10 minutes ago; 12 hours back on Free, 24 hours on Starter, 7 days on Pro, 30 days on Business) into a new database, leaving the original untouched. `postgres backup restore` overwrites in place, and an empty `backup list` does not mean the data is gone. `npx prisma postgres pitr show <database> --json` gives the restorable window (`pointInTimeRecovery.window.oldest` and `.newest`), and `npx prisma postgres pitr restore <database> --to 2026-11-30T12:00:00Z --name <new-name>` restores into a new database in the same project, branch and region. `--to` needs a time zone. The Console's **Point in time** page and `POST /v1/databases` with a `pitr` source do the same; see [Point-in-time recovery](https://www.prisma.io/docs/postgres/database/point-in-time-recovery).
 
 ## Branches
 
 ```bash
-npx prisma branch list --json
+npx prisma branch list --json | jq -r '.result.items[] | "\(.role)\t\(.name)"'
 ```
 
-`branch` only lists. Branches are created by a stage deploy, a pushed Git branch, or `service create --branch`, and removed by deleting the Git branch of a connected repository or by the control API's `destroy`.
+Each item is `{id, name, role}`, with the variable group it receives as `variableGroup`; there is no creation time. To find the most recently deployed preview, read `build list --json` (`.result.items[]` has `branch.name` and `createdAt`, newest first). `branch` only lists. Branches are created by a deploy with `--environment`, a pushed Git branch, or `service create --branch`, and removed by deleting the Git branch of a connected repository or by the control API's `destroy`.
 
 ## Workspaces
 

@@ -18,11 +18,15 @@ check_docs.py - ANOLISA 文档时效性检查和选择脚本
     静态文档（新鲜） > 缓存文档（新鲜） > 缓存文档（更新后） > 静态文档（兜底）
 """
 
+from __future__ import annotations
+
+import argparse
 import os
 import sys
 import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Dict, Optional, Sequence, Tuple
 
 
 # 配置
@@ -31,9 +35,28 @@ TIMEOUT = 420  # 爬取超时时间（秒）；必须大于 crawl_docs 自身最
 # （13 页 × (30 秒请求超时 + 0.5 秒间隔) ≈ 396 秒），否则慢网络下每轮都被杀掉
 
 # 目录常量
-USER_CACHE_DIR = Path.home() / ".cache" / "anolisa"
+USER_CACHE_DIR = Path(os.path.abspath(Path.home())) / ".cache" / "anolisa"
 CACHE_DIR = USER_CACHE_DIR / "skills" / "anolisa-guide" / "reference"
 VENV_DIR = USER_CACHE_DIR / ".venv"
+
+
+def _abspath_path(path: Path) -> Path:
+    """Normalize a path to absolute form without resolving symlinks."""
+    return Path(os.path.abspath(os.fspath(path)))
+
+
+ISOLATED_PYTHON_ENV_VARS = ("PYTHONHOME", "PYTHONPATH")
+
+
+def _build_subprocess_env() -> Dict[str, str]:
+    """Copy os.environ while anchoring relative HOME and stripping Python path overrides."""
+    env = os.environ.copy()
+    raw_home = env.get("HOME")
+    if raw_home and not os.path.isabs(raw_home):
+        env["HOME"] = os.path.abspath(raw_home)
+    for key in ISOLATED_PYTHON_ENV_VARS:
+        env.pop(key, None)
+    return env
 
 # Use the helpers and reference pages shipped with this copy of the skill.
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -78,10 +101,12 @@ def _format_crawl_time(stamp: datetime, fmt: str) -> str:
 
 def check_freshness(directory: Path) -> tuple[bool | None, str]:
     """检查目录中文档的时效性"""
-    if not directory.exists():
-        return None, "目录不存在"
-    
-    md_files = list(directory.glob("*.md"))
+    try:
+        if not directory.exists():
+            return None, "目录不存在"
+        md_files = list(directory.glob("*.md"))
+    except OSError as e:
+        return None, f"无法访问目录（{e}）"
     if len(md_files) < 13:
         return None, f"文档不完整（{len(md_files)}/13）"
     
@@ -114,21 +139,85 @@ def get_venv_python() -> Path:
     return VENV_DIR / "bin" / "python"
 
 
+def _inspect_cache_symlink_path(cache_dir: Path, base_dir: Path) -> Tuple[bool, Optional[OSError]]:
+    """Return (True, exc_or_None) if cache_dir or any managed parent is a symlink or unreadable."""
+    candidates = [cache_dir, cache_dir.parent]
+    try:
+        rel = cache_dir.relative_to(base_dir)
+        current = base_dir
+        candidates.append(current)
+        for part in rel.parts:
+            current = current / part
+            candidates.append(current)
+    except ValueError:
+        pass
+    for path in candidates:
+        try:
+            if path.is_symlink():
+                return True, None
+        except OSError as exc:
+            return True, exc
+    return False, None
+
+
+def _has_symlink_cache_path(cache_dir: Path, base_dir: Path) -> bool:
+    """Return True if cache_dir or any managed parent is a symlink or inaccessible."""
+    return _inspect_cache_symlink_path(cache_dir, base_dir)[0]
+
+
 def check_venv() -> bool:
     """检查虚拟环境是否存在且依赖已安装"""
+    venv_bin = VENV_DIR / "bin"
     venv_python = get_venv_python()
-    if not venv_python.exists():
+    try:
+        if (
+            VENV_DIR.parent.is_symlink()
+            or not VENV_DIR.parent.is_dir()
+            or VENV_DIR.is_symlink()
+            or not VENV_DIR.is_dir()
+            or venv_bin.is_symlink()
+            or not venv_bin.is_dir()
+            or not venv_python.exists()
+        ):
+            return False
+    except OSError:
         return False
     
     try:
         result = subprocess.run(
             [str(venv_python), "-c", "import requests, bs4, markdownify"],
             capture_output=True,
-            timeout=5
+            timeout=5,
+            cwd=str(VENV_DIR),
+            env=_build_subprocess_env(),
         )
         return result.returncode == 0
     except Exception:
         return False
+
+
+def _extract_stream_text(value: object) -> str:
+    """提取子进程输出流中的可见诊断文本。"""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace").strip()
+    if isinstance(value, str):
+        return value.strip()
+    return ""
+
+
+def _format_setup_env_failure(result: subprocess.CompletedProcess) -> str:
+    """构造非空的 setup_env.py 失败诊断，优先 stderr 并回退 stdout。"""
+    stderr_text = _extract_stream_text(getattr(result, "stderr", ""))
+    stdout_text = _extract_stream_text(getattr(result, "stdout", ""))
+    detail = stderr_text or stdout_text
+    if result.returncode != 0:
+        if detail:
+            return detail if detail.startswith("[失败]") else f"[失败] {detail}"
+        return f"[失败] setup_env.py 执行失败（退出码 {result.returncode}，无错误输出）"
+    fallback = "setup_env.py 返回 0，但虚拟环境验证未通过（请检查虚拟环境目录与依赖安装）"
+    if detail:
+        return f"[失败] {fallback}：{detail}"
+    return f"[失败] {fallback}"
 
 
 def ensure_venv() -> Path | None:
@@ -149,21 +238,40 @@ def ensure_venv() -> Path | None:
         result = subprocess.run(
             [sys.executable, str(setup_script)],
             cwd=SCRIPT_DIR,
+            env=_build_subprocess_env(),
             capture_output=True,
             text=True,
-            timeout=120
+            timeout=_setup_env_timeout()
         )
         
         if result.returncode == 0 and check_venv():
             print("[虚拟环境] 创建成功，后续可直接复用")
             return get_venv_python()
-        else:
-            print(f"[失败] {result.stderr}")
-            return None
+        print(_format_setup_env_failure(result))
+        return None
             
     except Exception as e:
         print(f"[异常] {e}")
         return None
+
+
+def _load_setup_env_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("setup_env", SCRIPT_DIR / "setup_env.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _setup_env_timeout() -> float:
+    mod = _load_setup_env_module()
+    # Cover lock wait + venv create + pip install + two 5s check_venv probes + margin.
+    return mod.VENV_LOCK_TIMEOUT + mod.VENV_CREATE_TIMEOUT + mod.PIP_INSTALL_TIMEOUT + 30
+
+
+def _load_dir_lock_helpers():
+    mod = _load_setup_env_module()
+    return mod.acquire_dir_lock, mod.release_dir_lock, mod.INHERITED_LOCK_FD_ENV
 
 
 def run_crawl(output_dir: Path) -> bool:
@@ -180,15 +288,37 @@ def run_crawl(output_dir: Path) -> bool:
         print(f"[错误] crawl_docs.py 不存在: {crawl_script}")
         return False
     
+    lock_fd = None
+    release_dir_lock = None
     try:
+        acquire_dir_lock, release_dir_lock, lock_fd_env = _load_dir_lock_helpers()
+        output_dir = _abspath_path(output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        lock_fd, waited = acquire_dir_lock(output_dir, timeout=float(TIMEOUT))
+        if lock_fd is None:
+            print(f"[跳过] 文档缓存正被其他进程更新，等待超时: {output_dir}")
+            return False
+        if waited:
+            fresh, msg = check_freshness(output_dir)
+            if fresh:
+                print(f"[复用缓存] 其他进程已完成文档更新（{msg}）")
+                return True
         print(f"[爬取] 正在更新文档到: {output_dir}")
-        
+        sub_env = _build_subprocess_env()
+        run_kwargs = {}
+        if lock_fd >= 0:
+            sub_env[lock_fd_env] = str(lock_fd)
+            run_kwargs["pass_fds"] = (lock_fd,)
+        else:
+            sub_env.pop(lock_fd_env, None)
         result = subprocess.run(
             [str(venv_python), str(crawl_script), "--output-dir", str(output_dir)],
             cwd=SCRIPT_DIR,
+            env=sub_env,
             capture_output=True,
             text=True,
-            timeout=TIMEOUT
+            timeout=TIMEOUT,
+            **run_kwargs,
         )
         
         if result.returncode != 0:
@@ -211,10 +341,23 @@ def run_crawl(output_dir: Path) -> bool:
     except Exception as e:
         print(f"[异常] {e}")
         return False
+    finally:
+        if release_dir_lock is not None:
+            release_dir_lock(lock_fd)
 
 
-def main():
+def _build_arg_parser() -> argparse.ArgumentParser:
+    """构造 check_docs.py 命令行参数解析器。"""
+    return argparse.ArgumentParser(
+        prog="check_docs.py",
+        description="ANOLISA 文档时效性检查和选择脚本（检查本地静态文档与用户缓存，按需更新并返回可用文档目录）",
+    )
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
     """主函数：检查并选择文档目录（优先静态文档）"""
+    if argv is not None:
+        _build_arg_parser().parse_args(list(argv))
     
     # 1. 优先检查静态文档
     if STATIC_DIR.exists():
@@ -231,7 +374,19 @@ def main():
     
     # 2. 检查用户缓存目录
     cache_ready = False
-    if CACHE_DIR.is_dir():
+    cache_stat_err: Optional[OSError] = None
+    has_symlink, cache_is_dir = False, False
+    try:
+        has_symlink, cache_stat_err = _inspect_cache_symlink_path(CACHE_DIR, USER_CACHE_DIR)
+        if not has_symlink:
+            cache_is_dir = CACHE_DIR.is_dir()
+    except OSError as e:
+        cache_stat_err = e
+    if cache_stat_err is not None:
+        print(f"[警告] 无法访问缓存目录: {CACHE_DIR} ({cache_stat_err})")
+    elif has_symlink:
+        print(f"[警告] 缓存路径不能是符号链接: {CACHE_DIR}")
+    elif cache_is_dir:
         fresh, msg = check_freshness(CACHE_DIR)
         
         if fresh:
@@ -257,7 +412,7 @@ def main():
         return 0
     
     # 4. 爬取失败，使用静态文档兜底
-    if STATIC_DIR.exists():
+    if STATIC_DIR.is_dir() and any(page.is_file() for page in STATIC_DIR.glob("*.md")):
         print("[兜底] 使用静态文档")
         print(STATIC_DIR)
         return 0
@@ -268,4 +423,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

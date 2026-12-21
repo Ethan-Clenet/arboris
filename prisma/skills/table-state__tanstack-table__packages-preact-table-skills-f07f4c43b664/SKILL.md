@@ -5,7 +5,7 @@ metadata:
   origin: TanStack
   type: framework
   library: '@tanstack/preact-table'
-  library_version: '9.3.1'
+  library_version: '9.3.3'
   framework: preact
 requires:
   - '@tanstack/table-core#table-state'
@@ -30,13 +30,13 @@ Use selected `table.state` in the owner render. For narrower boundaries, use `ta
 Keep features, columns, and data stable. Register the feature that owns the controlled slice. This example controls pagination without adding client row processing:
 
 ```tsx
-import { useState } from 'preact/hooks'
 import {
   rowPaginationFeature,
   tableFeatures,
   useTable,
   type PaginationState,
 } from '@tanstack/preact-table'
+import { useState } from 'preact/hooks'
 
 const features = tableFeatures({ rowPaginationFeature })
 const columns = [{ accessorKey: 'name' }]

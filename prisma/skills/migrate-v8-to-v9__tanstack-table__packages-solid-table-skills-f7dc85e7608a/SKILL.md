@@ -5,7 +5,7 @@ metadata:
   origin: TanStack
   type: lifecycle
   library: '@tanstack/solid-table'
-  library_version: '9.3.1'
+  library_version: '9.3.3'
   framework: solid
 requires:
   - '@tanstack/table-core#migrate-v8-to-v9'

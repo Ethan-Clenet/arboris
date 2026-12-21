@@ -3,7 +3,7 @@ name: prisma-composer-core-concepts
 metadata:
   origin: Prisma
   library: "@prisma/composer"
-  library_version: "0.43.0"
+  library_version: "0.45.0"
   version: 2026.9.1
 description: >-
   Use when deploying or managing an app that uses Prisma Composer
@@ -59,19 +59,20 @@ export default definePrismaConfig({
 ```
 
 - **Which `service()`.** This `service()` comes from `@prisma/composer-prisma-cloud/control` and declares a template Service entry. The `service()` that `@prisma/composer` exports declares a Service node and is for extension authors.
-- **Commands.** `prisma deploy` runs `install`, then `build`, on your machine in the Service folder (`dir`, relative to `prisma.config.ts`), and Compute runs `start`. `install`, `build` and `start` are required and run as written; Composer never picks a package manager. A Service with nothing to install still writes a command, such as `bun install`. The build writes `.prisma/` in each Service folder: add it to `.gitignore`. The `destroy` operation from `@prisma/composer/control` builds too, so the app must build for it to remove an environment.
+- **Commands.** `prisma deploy` runs `install`, then `build`, on your machine in the Service folder (`dir`, relative to `prisma.config.ts`), and Compute runs `start`. `install` and `build` are always written, as a command or `null`. Every command runs as written; Composer never picks a package manager. `install: null` states that the Service has nothing to install; the deploy refuses it when the Compute SDK would pick an install command for the Service folder. `build: null` states that the Service has no build step. A static site writes `static: 'dist'` (a folder relative to the Service folder) in place of `start`, and Compute serves its files; a Service sets one of `start` and `static`. The build writes `.prisma/` in each Service folder: add it to `.gitignore`. The `destroy` operation from `@prisma/composer/control` builds too, so the app must build for it to remove an environment.
 - **Port and shell.** `start` runs in a shell, so `$PORT` expands. The Service listens on `process.env.PORT` on `0.0.0.0`; `service({ port })` sets the port (default 3000). On Compute the shell is Bun's, and `node` runs Bun.
 - **Other Services' URLs.** Every Service reads every Service's URL from `process.env.<KEY>_URL`, the `config()` key in upper case: `api` gives `API_URL`, `adminApi` gives `ADMINAPI_URL`. Keys are letters and digits, starting with a letter. A key is also the Service's provision id (its address, App and URL) unless the entry sets `service({ id })`; with `id` set, renaming the key changes only the variable. Under `prisma dev` the URLs are `http://localhost:<port>`. Reading `process.env` here is the exception to the first principle (ADR-0069), and it ends when you move to code.
 - **Databases and buckets.** `prismaPostgres()` and `bucket()` entries sit beside the Services (`database: prismaPostgres(), uploads: bucket()`); import both from `@prisma/composer-prisma-cloud/control`. The `bucket()` that `@prisma/composer-prisma-cloud` exports is the code node, and `config()` refuses it. Every Service reads a database's `<KEY>_URL` and `<KEY>_URL_POOLED` (so `database` gives `DATABASE_URL`) and a bucket's `<KEY>_ENDPOINT`, `<KEY>_BUCKET`, `<KEY>_ACCESS_KEY_ID` and `<KEY>_SECRET_ACCESS_KEY`. Each environment gets its own; `prisma dev` uses the local emulators. Both take `id`, as `service()` does: the key names the variables, `id` the resource.
 - **Migrations.** `prismaPostgres({ migrate, dir })` runs `migrate` on your machine in `dir` (relative to `prisma.config.ts`) after the database exists and before the new version of any Service that reads it (every template Service does), on every deploy and every `prisma dev` converge. It sees the database as `DATABASE_URL` and `DATABASE_URL_POOLED` whatever the entry's key (under `prisma dev` the emulator has no pooler, so both are the direct string, as is `<KEY>_URL_POOLED`) (an entry keyed `orders` gives Services `ORDERS_URL`, but its migration `DATABASE_URL`). It must be safe to repeat and work with the version still serving; a failure stops the deploy, its output with the connection strings and passwords hidden. With Prisma ORM 8: `prisma db migrate --to <ref> --db "$DATABASE_URL"`. `rawPostgres({ name, migrate, dir, module: import.meta.url })` in code takes the same option, `dir` relative to `module`; only Services that depend on that database wait for it.
 - **Per-environment values.** `prismaPostgres({ migrate: ({ environment }) => resolve([environment.name], ...) })` computes the command per environment, for example `migrate` to `@contract` when `name === 'dev'`. The set of entries cannot depend on the environment.
-- **Declared variables.** `stripe: variable.secret({ name: 'STRIPE_KEY' })` or `variable({ name })`, imported from `@prisma/composer-prisma-cloud/control`, declares a variable whose value you set on the platform (`prisma project env add`). Every template Service reads every declared variable: the deploy stops while one has no value, `prisma dev` gives it from the shell or the `config`/`secrets` adapters, and a changed value redeploys the Services.
-- **A project with a default database** (created in the Console or the Management API) is fine: the deploy leaves that database alone, and a `prismaPostgres()` entry creates a new one. A config cannot point at the existing database yet. An older project created through the Management API can hold a `DATABASE_URL` that Prisma Cloud manages; there, an entry keyed `database` stops the deploy before any change, so use another key, such as `db`.
-- **A variable you set yourself.** If the project already has an `API_URL` that Composer did not write, the deploy stops before changing anything and prints the command that deletes it, such as `prisma project env delete API_URL --project <id> --role production` (`--role preview` and `--branch <environment>` for a preview environment). Delete it and deploy again, or rename the entry's key and set `id` to the old key, so only the variable's name changes and the Service, database or bucket stays.
+- **Declared variables.** `stripe: variable.secret({ name: 'STRIPE_KEY' })` or `variable({ name })`, imported from `@prisma/composer-prisma-cloud/control`, declares a variable whose value you set on the platform (`prisma project variable add`). Every template Service reads every declared variable: the deploy stops while one has no value, `prisma dev` gives it from the shell or the `config`/`secrets` adapters, and a changed value redeploys the Services.
+- **A project with a default database** (created in the Console or the Management API) is fine: the deploy leaves that database alone, and a `prismaPostgres()` entry creates a new one. A config cannot point at the existing database yet.
+- **A variable you set yourself.** Template variables are stored on each Service of the app, so your own project variable with the same name, such as `DATABASE_URL`, is left alone and the app's Services read Composer's. If an environment relied on your own `DATABASE_URL`, its Services move to the database Composer created, which starts empty. A variable you set on one of the app's Services under a template variable's name is replaced. Services the app does not deploy don't receive template variables. Never add a variable whose name starts with `COMPOSER_` to a service by hand: the service's next new deployment deletes it.
+- **At most 50 variables per Service.** Each Service receives one per Service, two per database and four per bucket, plus its own `COMPOSER_*` ones. A deploy that would set more stops before it changes any resource; leave out entries that are new. An app already over the limit has no safe way to get under it: keep it on its current Composer version and tell the user to contact Prisma, because that version's preview deploys will stop working once Prisma Cloud rejects branch overrides. Prisma Cloud also counts the variables the deploy removes and any the user added to the Service, so it can still refuse a Service's deployment partway; a retry is refused again. Never remove a deployed database or bucket entry, or move it to another app, to make room: that deletes it and its data.
 - **A failed build** stops `prisma deploy` or `prisma dev`, naming the Service, with the command's exit code and output. It ran on your machine, so run the command in the Service folder to reproduce it.
-- **Under `prisma dev`**, `build` runs when the session starts, then `start` is the dev server. `install` does not run: install first. Nothing watches the Service folders; restart `prisma dev` to pick up an edit.
-- **Front ends.** `build` runs with your shell's environment and does not see `API_URL`; browser code that needs another Service's URL must get it from its own server at run time. Not supported yet: serving a static folder such as Vite's `dist/` with no server, and a development command other than `start`, such as `vite` for hot reload.
-- **Moving to code.** Write the root with `appRoot()` and provision each Service with `compute()` and a `node()` build under its key (`provision(api, { id: 'api' })`); its address (`shop.api`) and App stay. You then build before each deploy yourself (Builds are yours). `config()` and `appRoot()` do not mix, so move every Service in one change. The next deploy deletes the template variables, so first switch your code to typed connections (Contracts and RPC). The deploy stops if code reads one through `variable({ name: 'API_URL' })`, but it cannot see a `process.env.API_URL` read, which breaks at run time once the variable is gone. A browser bundle cannot hold a typed client: its server calls the other Service.
+- **Under `prisma dev`**, `build` runs when the session starts, then `start` is the dev server. `install` does not run: install first. A Service with `static` has no dev server: `prisma dev` runs its install and build, as a deploy does, and serves the folder. Nothing watches the Service folders; restart `prisma dev` to pick up an edit.
+- **Front ends.** `build` runs with your shell's environment and does not see `API_URL`; browser code that needs another Service's URL must get it from its own server at run time. Not supported yet: a development command other than `start`, such as `vite` for hot reload.
+- **Moving to code.** Replace the object passed to `config()` with a function, `config('shop', ({ provision }) => { … })`, and provision each Service with `compute()` and a `node()` build under its provision id, which is its `id` or else its key (`provision(api, { id: 'api' })`); its address (`shop.api`) and App stay. Provision each database and bucket under its entry's provision id in the same change, or the deploy deletes it and its data. You then build before each deploy yourself (Builds are yours). The object and the function do not mix, so move every Service in one change. The next deploy removes every template variable (`API_URL`, `DATABASE_URL`, `UPLOADS_BUCKET` and the rest), so in the same change replace each read of one: a typed connection for another Service (Contracts and RPC, or `rawHttp()` for an ordinary HTTP server), and `service.load()` for a database (`rawPostgres()`) or bucket (`bucket()`). A template variable read through `variable({ name: 'API_URL' })` needs a value you set on the platform, or the deploy stops when the service requires it. The deploy cannot see a `process.env` read of one, which breaks at run time once the variable is gone. A browser bundle cannot hold a typed client: its server calls the other Service.
 
 ## Declarations are data
 
@@ -167,7 +168,7 @@ export default appRoot('shop', { input: type({ EMAIL_FROM: 'string' }) }, ({ inp
 Rules that bite:
 
 1. **Secretness is checked by the binding's type and by the deploy.** A `provision()` binding, a service's or a module's, is typed from the schema: a literal or a `SecretBox` where the schema expects `SecretString`, or a platform secret's value in a text field, fails to compile, and the deploy refuses it where the schema has no types. An ArkType schema with a `SecretString` field cannot also transform its input: a morph anywhere in it (`'string.trim'`, `.pipe()`, `field(type('string.integer.parse'))`) or `'+': 'delete'` copies the input, the copied secret loses its value, and the deploy refuses it. Transform in the service code instead; a Zod schema keeps the box.
-2. **A plain platform variable's value is known only at boot: text, or the type its `schema` declares.** Bind it to a field wrapped with `field()`. A platform variable's value goes into a field of an `input` only. A compute service has one per-key param, the reserved `port`, which takes a literal or a root input field and no source, because the deploy needs the port before the service exists; every other value is a field of its `input`. A field of a narrower type, such as `email()`'s `deliveryMode`, takes a root input field declared with that type instead, for `email()` from the exported `emailDeliveryModes`; the deploy reads a root input field from the app configuration on every deploy and writes its value into the input document. A platform secret fits a `secretString()` field only. A platform variable's value always lives on the platform. The operator sets it there with `prisma project env add 'NAME=<value>' --project <id> --role production`. Use `--role preview` for every preview environment, or `--branch <environment>` for one. The deploy does not copy local values (`.env`, the shell) to platform variables. The deploy fails only when a variable that a service's schema requires has no value. The error names the variable and the command that sets it. The other variables with no value print under `Platform variables with no value:`. Prisma Cloud reports a service that exits at boot as running and promotes it; read the error with `prisma service logs <service>`.
+2. **A plain platform variable's value is known only at boot: text, or the type its `schema` declares.** Bind it to a field wrapped with `field()`. A platform variable's value goes into a field of an `input` only. A compute service has one per-key param, the reserved `port`, which takes a literal or a root input field and no source, because the deploy needs the port before the service exists; every other value is a field of its `input`. A field of a narrower type, such as `email()`'s `deliveryMode`, takes a root input field declared with that type instead, for `email()` from the exported `emailDeliveryModes`; the deploy reads a root input field from the app configuration on every deploy and writes its value into the input document. A platform secret fits a `secretString()` field only. A platform variable's value always lives on the platform. The operator sets it there with `prisma project variable add 'NAME=<value>' --project <id> --group production`. Use `--group preview` for every other environment, unless it receives a custom group (see Values that differ per environment). Do not use the older `prisma project env add --branch`: it creates a branch override, which Prisma Cloud is removing. The deploy does not copy local values (`.env`, the shell) to platform variables. The deploy fails only when a variable that a service's schema requires has no value. The error names the variable and the command that sets it. The other variables with no value print under `Platform variables with no value:`, and the deploy ends with a `DEPLOY.PLATFORM_VARIABLE_UNSET` warning for each. Prisma Cloud reports a service that exits at boot as running and promotes it; read the error with `prisma service logs <service>`.
 3. **The schema decides whether a field may be absent.** A field bound to a platform variable that is unset or empty is left out at boot. That is allowed only if the schema allows it, for example with an optional field or a union member. An optional root input field that the adapters do not supply is left out at deploy. The deploy report prints the serialized input document (each secret shown as `$platform VAR`) and every key that resolved absent. On Prisma Cloud the deploy writes the input document into the service's artifact, not into a `COMPOSER_*` variable, so it is not limited to a variable's 8 KB, and a changed document redeploys exactly that service.
 4. **The reserved `port` is outside the schema.** Read it through
    `service.port()`, never `process.env`. The framework also exports `PORT`
@@ -198,6 +199,18 @@ The graph is the same in every environment; only configuration may differ.
 - `fn` is pure and synchronous and returns plain data (no `undefined`, Promise, value or source); a deploy and `destroy` both run it, in two processes. To retire an environment, keep its case in every `fn` until `destroy` for it has finished.
 - Sources are values. `resolve([input.X], ([x]) => …)` over a root input field receives its data. A dependency must be a deploy-time value: a platform variable's value, `generatedParam()`, `serviceOrigin()`, a field wrapped with `field()` and a `secretString()` field cannot be listed (a compile error saying so; for a field typed `unknown` or a cast, the deploy fails naming the field). Bind those directly; to compute with a field, declare it plain. For a different secret per environment, use one name with a different value on each environment.
 
+**A variable group gives environments their own platform variables.** An environment receives exactly one group: `production` for production, otherwise the custom group whose rule matches its branch (the environment's name), otherwise `preview`. An exact name wins over a prefix, and a longer prefix over a shorter one. A custom group replaces `preview` and adds nothing to it, so it must hold every variable the app needs, and each variable added to `preview` later. Create it in this order, because it takes effect as soon as its rule matches (add `--project '<project id>'` to each command unless the directory is linked to the project):
+
+1. `prisma project variable group create staging --equals not-in-use`, a rule that matches no branch.
+2. `prisma project variable add 'KEY=<value>' --group staging` for every variable, or `--file <path>` for a dotenv file. `add` fails for a key the group already has; `update` replaces its value. `prisma project variable list --group preview` lists the names to compare with. No command shows a stored value, so get the values from whoever set them before you start.
+3. `prisma project variable group update staging --equals staging`, or `--starts-with pr-` for a prefix. Then deploy.
+
+To see what a deployed environment receives: `prisma project variable list --branch staging` names its group and each variable with its source.
+
+A value changed with `prisma project variable update 'KEY=<value>' --group staging` reaches the app at its next deploy, which replaces only the services that read the variable.
+
+For one service to have its own value, declare a second variable (`BILLING_STRIPE_KEY`), pass it to that service, and set it in every group (`prisma project variable group list` names them).
+
 ## Contracts and RPC
 
 An RPC contract is the typed interface through which services communicate. It
@@ -215,9 +228,11 @@ be reimplemented:
    which looks like a broken deploy and isn't. Debug through a consumer, or
    locally, where nothing is enforced. Keys are per binding (one leaking
    can't impersonate another consumer), service-scoped (any valid key
-   reaches every method; split services to gate separately), rotated only by
-   removing the binding or destroying the stack and redeploying, and stored
-   in deploy-owned `COMPOSER_*` variables you never hand-edit.
+   reaches every method; split services to gate separately), rotated by
+   removing the binding, deploying, adding it back and deploying again (the
+   caller cannot call in between). Never destroy the environment to rotate a
+   key: that deletes its databases and buckets. The keys are stored in
+   deploy-owned `COMPOSER_*` variables you never hand-edit.
 2. **Idempotency and retries.** Every generated-client call carries an
    `Idempotency-Key`; dropped calls retry with backoff, and `serve()` runs
    one call per key, replaying the completed answer to late retries. Every
@@ -252,27 +267,9 @@ through module boundaries; a URL passed as `input` (`serviceOrigin()`)
 does not, so declare a dependency for every service you call. The auth
 module's `api` port is a raw HTTP port: wire it with `rawHttp()`.
 
-**Public URLs.** A service is reachable from the internet only through a
-public URL the app declares:
-`provision(publicUrl({ id: 'site', url, target: web.http }))`, where `id`
-sets the address (`shop.site`) and changing it replaces the URL, and where
-`web` exposes `http: rawHttpContract` (an RPC interface as `target` fails
-`tsc`; a module's forwarded HTTP interface lands on the service inside it).
-`url` is required and is one of two strategies: `publicUrl.prismaBuild()`
-serves at the service's `prisma.build` hostname and creates nothing;
-`publicUrl.hostname('shop.com')`, or the bare string `'shop.com'`, attaches
-that hostname to the service as a custom domain. One hostname per public URL.
-A per-environment `url` is a `resolve()` value returning either strategy or a
-string; anything else fails deploy and dev before any of the app's resources
-are created or changed. Before
-a deploy names a hostname, the TXT record `_prisma-verification.<hostname>`
-and a CNAME to the platform must be published, or the deploy fails with the
-platform's error (`domain-ownership-required` for the TXT record); don't
-work around it, publish the records or use `publicUrl.prismaBuild()` there. A
-change from a serving hostname to one that is not ready fails the deploy and
-the old hostname keeps serving. `prisma dev` ignores a named hostname and
-warns once per public URL that names a hostname. A service with no public URL is still reachable at
-its `prisma.build` hostname today.
+**Public URLs.** A service is reachable from the internet only through a public URL the app declares: `provision(publicUrl({ id: 'site', url, target: web.http }))`, where `id` sets the address (`shop.site`) and changing it replaces the URL, and where `web` exposes `http: rawHttpContract` (an RPC interface as `target` fails `tsc`; a module's forwarded HTTP interface lands on the service inside it). `url` is required and is one of two strategies: `publicUrl.prismaBuild()` serves at the service's `prisma.build` hostname and creates nothing; `publicUrl.hostname('shop.com')`, or the bare string `'shop.com'`, creates the platform's record for that hostname, its custom domain. One hostname per public URL. A per-environment `url` is a `resolve()` value returning either strategy or a string; anything else fails deploy and dev before any of the app's resources are created or changed.
+
+A deploy that names a new hostname succeeds before its DNS exists, and the hostname is pending. The deploy prints a warning per pending public URL with the TXT record `_prisma-verification.<hostname>` and the CNAME to publish, and the Console page to check them on; the user publishes them and presses Check once on that page, and the hostname goes live with no further deploy. The report is as of the last change the deploy made: a redeploy that changes nothing does not read the hostname again, so it can say `pending` for one that has gone live; that page and `prisma deploy list` show the current state. The deploy asks the platform to create the hostname's domain ownership, which belongs to the workspace and stays when the environment is destroyed or the public URL removed. A change from a serving hostname to one that is not ready fails the deploy without changing the public URL (other changes in that deploy may already be applied), naming the records to publish, and the old hostname keeps serving; don't work around it, publish the records first, then deploy again. A deploy with a token limited to one project cannot change a serving hostname. The first deploy after upgrading from Composer 0.44.0 or earlier must not also change a public URL's hostname or target, or it is refused; deploy once unchanged, then change it. Platform limits: 3 hostnames per service, about 10 new certificates per workspace an hour (above it a hostname stays pending, then continues on its own). Don't name production's hostname in another environment: if production later changes or removes it, the other environment can take it over. `prisma dev` ignores a named hostname and warns once per public URL that names a hostname. A service with no public URL is still reachable at its `prisma.build` hostname today.
 
 ## Builds are yours
 
@@ -455,7 +452,7 @@ creates no platform rows. Changing a node's address (its name without an
 explicit `id`, its `id`, or its module) makes a new entity: the next deploy
 deletes the old rows, and a database's or bucket's data with them.
 
-**Progress.** `prisma deploy` prints each step as it starts and finishes, with its duration (`✔ assemble web (3m 42s)`), and ends with the real total (`Deployed <app> to <environment> in 5m 25s.`). Steps: load config and app, one assemble per service, connect to project and branch, check environment variables, plan and apply (one step: alchemy does both in one process), record result. A slow assemble is usually a Node service with `dependencies: 'external'`, whose runtime dependencies are being traced. With `--json`, each step is a `step-started`/`step-finished` line whose `data` holds `durationMs` plus whatever the build adapter or deploy target reported; those extra fields vary, so don't parse them as a stable format. The `deploy` operation's `onEvent` receives the same steps, its result's `durationMs` is the total, and its `summary.findings` lists the platform variables with no value.
+**Progress.** `prisma deploy` prints each step as it starts and finishes, with its duration (`✔ assemble web (3m 42s)`), and ends with the real total (`Deployed <app> to <environment> in 5m 25s.`). Steps: load config and app, one assemble per service, connect to project and branch, check environment variables, plan and apply (one step: alchemy does both in one process), record result. A slow assemble is usually a Node service with `dependencies: 'external'`, whose runtime dependencies are being traced. With `--json`, each step is a `step-started`/`step-finished` line whose `data` holds `durationMs` plus whatever the build adapter or deploy target reported; those extra fields vary, so don't parse them as a stable format. The `--json` result is `{ app: { name }, environment, nodes, durationMs }`; each platform variable with no value is a `DEPLOY.PLATFORM_VARIABLE_UNSET` warning in the envelope's `diagnostics`. Ctrl-C ends a deploy with `CLI.ABORTED`, `DEPLOY.INTERRUPTED` in its diagnostics and exit 130. `--report <path>` writes the run report, the outcome as JSON (`version: 3`, schema `@prisma/composer-cli/cli/run-report.schema.json`; `failure` in the CLI's diagnostic shape, a failed converge's errors in `failure.meta.reasons`); the run report is written for a failed deploy too, but not when `prisma` refuses the command before the deploy starts. A deploy that succeeded but cannot write it still completes `ok: true` with its result, exits 4 and reports `DEPLOY.REPORT_UNWRITABLE` as an `error` diagnostic: the app is live, so do not retry or roll back. The `deploy` operation's `onEvent` receives the same steps, its result's `durationMs` is the total, and its `summary.findings` lists the platform variables with no value.
 
 **Environments.** An environment is a named place the app runs, chosen with
 `--environment` at deploy time, never written in the topology. The identical
@@ -474,11 +471,11 @@ Console, and never reads, changes or deletes it. A database named
 state database and refuses.
 
 **Seeing what is deployed.** `prisma deploy list [--environment <name>]` lists every
-node of the topology the last deploy recorded, with its kind, platform ID and,
-for a service, its URL; the root's ID is the Project's, and a module has none.
+node of the topology the last deploy recorded, with its kind and the platform
+resources it deployed to; the root's is the Project, and a module has none.
 It finds the app as `deploy` does (`--name`, `--entry`) and fails with
 `DEPLOY.TARGET_NOT_FOUND` when the environment has nothing deployed. Piped:
-address, kind, platform ID, URL per line; `--json`: `[{ address, kind, platformId, url }]`. It needs
+one line per resource, as `prisma deploy` prints them (address, resource kind, id, URL); `--json`: `{ nodes: [{ address, kind, entities: [{ kind, id, url? }] }] }`, a database node's kind being `database`. It needs
 a `prisma` CLI release that includes it; 8.0.0-rc.26 does not.
 
 **Using an address with platform commands.** A `prisma project|service|postgres|bucket`
@@ -514,6 +511,8 @@ never creates anything:
 destroying a
 never-deployed environment fails rather than standing one up.
 
+**Upgrading from Composer 0.44.0 or earlier.** Upgrade `prisma` with the Composer packages: the deploy's messages name `prisma project variable` commands, which an older `prisma` does not have. The variables Composer sets moved from the project to each service. The first deploy replaces each service's deployment once, then deletes the old variables. Deploy the app unchanged to every environment first, and make other changes after that: during the first deploy a service can still receive the old variables. If that deploy stops partway, run it again. Never deploy that environment with an older version afterwards: it stops with `No provider is registered for resource type 'PrismaCloud.ServiceVariableNames'`; upgrade Composer, and do not clear the state row, or the older version will deploy and its changes to these variables will have no effect.
+
 **Upgrading from stages.** `--stage <name>` is now `--environment <name>`;
 `destroy({ target })` is now `destroy({ environment })`, with production as
 `'production'`; the `--report` file's `stage` field is now `environment`, at
@@ -522,11 +521,11 @@ as the Composer that runs the deploy. An older extension would read every
 environment as production, so deploy and destroy refuse it with
 `DEPS.EXTENSION_INCOMPATIBLE`.
 
-**The engine underneath is alchemy.** Convergence is executed by [alchemy](https://alchemy.run), a third-party infrastructure-as-code engine that arrives as an ordinary, exactly-pinned npm dependency of `@prisma/composer` (2.0.0-beta.87 at this library version). Your code never imports or configures it; consult alchemy's own docs for the engine itself. What matters operationally:
+**The engine underneath is alchemy.** Convergence is executed by [alchemy](https://alchemy.run), a third-party infrastructure-as-code engine that arrives as an ordinary, exactly-pinned npm dependency of `@prisma/composer` (2.0.0-beta.88 at this library version). Your code never imports or configures it; consult alchemy's own docs for the engine itself. What matters operationally:
 
 `prisma deploy` runs alchemy inside the `prisma` process through alchemy's programmatic API: no generated file and no child process. Its progress prints as one step per resource, and a failure is `DEPLOY.ENGINE_FAILED` carrying the engine's own errors whole, with credentials redacted, or `DEPLOY.INTERRUPTED` after Ctrl-C, which releases the environment's lease. `prisma dev` runs alchemy in the `prisma` process too, each converge in a new worker thread, so an edit to your app definition applies on the next rebuild. Three kinds of edit need `prisma dev` restarted, and it says so: adding or removing a node, making the root pass on an input field it did not pass on at start, and changing which platform variables the app reads. The `destroy` operation runs alchemy inside the process that calls it, the same way as deploy. The alchemy that runs is the one installed beside the app's `@prisma/composer`, so the app needs no direct `alchemy` dependency, and no global Alchemy installation is needed.
 
-1. No command writes a stack file or starts the alchemy CLI. An engine failure surfaces as `DEPLOY.ENGINE_FAILED` carrying the engine's own errors whole, credentials redacted, for deploy and destroy alike. A structured error, such as the ORM's, keeps its code, `why`, next actions, docs link and the structured error it was caused by: they print in the CLI's error layout, and its next actions stay `{ kind, label, command?, … }` objects, and are data in `failure.meta.reasons`, in the `--report` file's `failure.reasons` and on `prisma dev`'s `converge-failed` events. Only the copy sent to the Prisma Cloud build is shortened, to 5000 characters, by cutting the middle of the longest `why`.
+1. No command writes a stack file or starts the alchemy CLI. An engine failure surfaces as `DEPLOY.ENGINE_FAILED` carrying the engine's own errors whole, credentials redacted, for deploy and destroy alike. A structured error, such as the ORM's, keeps its code, `why`, next actions, docs link and the structured error it was caused by: they print in the CLI's error layout, and its next actions stay `{ kind, label, command?, … }` objects, and are data in `failure.meta.reasons`, in the `--report` file's `failure.meta.reasons` and on `prisma dev`'s `converge-failed` events. Only the copy sent to the Prisma Cloud build is shortened, to 5000 characters, by cutting the middle of the longest `why`.
 2. Destroy runs the same preparation as deploy, assembly included, so **an app must be built before it can be torn down**.
 3. alchemy is why the `effect` pin exists: it resolves the `effect`
    constellation, and a hoisted newer `effect` halts every command (failure
@@ -622,7 +621,7 @@ that surprise:
    stdout, piped or not, so scripts use `url=$(prisma dev url shop.gateway) && curl "$url"`
    (`dev url`, `dev stop` and `emulator list` first ship in the `prisma`
    release after 8.0.0-rc.23).
-   `--json` gives the full result or the error with its code. It fails with
+   `--json` gives the full result, `{ address, kind, url, status, runs? }`, or the error with its code. It fails with
    `DEV.NOT_STARTED_HERE` (that app never ran in that environment here), `DEV.ADDRESS_UNKNOWN` (lists
    the known addresses), `DEV.EMULATOR_UNREACHABLE`, or `DEV.NOT_RUNNING` (the
    node is stopped, a service is crash-looping and its log is named, or the
@@ -630,12 +629,19 @@ that surprise:
    `prisma dev stop` stops the app's services and database servers in one
    environment (`--environment`, default `dev`; the app comes from the entry
    or `--name`) when `dev` was killed without doing it; data and ports stay. It lists what it
-   stopped, and says so and still succeeds when nothing was running.
+   stopped, and says so and still succeeds when nothing was running; `--json`
+   gives `{ app: { name }, environment, stopped }`.
    `prisma emulator list`
    shows every local emulator and its instances, from any directory; one that
-   runs but cannot be listed carries an `error` in its own entry. Piped, it
-   writes one tab-separated line per instance: emulator kind, instance id,
-   URL, state, node address, directory, environment.
+   runs but cannot be listed is a `warn` diagnostic with its code and
+   `meta.emulator`, and has no `instances` in the `--json` result
+   (`{ emulators: [{ kind, running, url?, instances? }] }`, each instance with a
+   `status`). Piped, it writes one tab-separated line per instance: emulator
+   kind, instance id, URL, status, node address, directory, environment.
+   `prisma dev --json` streams events, one `endpoint` per node once the app is
+   up; stopped by Ctrl-C or SIGTERM it ends `ok: true` with an empty result and
+   exit 130 or 143. After `dev` restarts itself its events go to stderr, so read
+   URLs with `prisma dev url`.
    `prisma emulator start` and `stop` are planned.
    Prisma 7's `dev ls`, `dev rm` and `dev start` fail with `CLI.V7_COMMAND`,
    and `--port`, `--db-port`, `--shadow-db-port` and `--debug` on `dev` (and
@@ -803,6 +809,7 @@ today the blocks above plus your own Modules are the whole set, so verify a
     stack's rpc ports are reachable only from inside its graph, so the app
     exposes its own operator route that makes that call.
 11. **`prisma deploy` stops at `ERR_UNKNOWN_FILE_EXTENSION` naming the app's own `.ts` entry.** Node is too old to strip TypeScript types. Composer supports Node.js 22.18 or newer on the 22 line, 24.11 or newer on the 24 line, or 26 or newer, with the npm that Node release ships (npm 10 on Node 22); its packages declare `engines.node` as `^22.18.0 || ^24.11.0 || >=26.0.0`. Upgrade Node.
+12. **A variable set in `preview` is missing in one environment.** The environment receives a custom variable group, which replaces `preview`. Add the variable to that group and deploy again (see Values that differ per environment).
 
 ## What Composer doesn't do yet
 
