@@ -5,7 +5,7 @@ license: MIT
 metadata:
   origin: Prisma
   author: prisma
-  version: "2.5.0"
+  version: "2.6.0"
 ---
 
 # Prisma Postgres setup

@@ -5,7 +5,7 @@ model: inherit
 background: false
 metadata:
   origin: Cypress
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # Cypress Documentation
@@ -79,6 +79,7 @@ If documentation cannot verify a claim:
 | Config issues    | /configuration/              |
 | CI/CD            | /guides/ci-cd/               |
 | Errors           | /references/error-messages/  |
+| Multi-tab, popups, `@cypress/puppeteer` | /app/guides/multi-tab-testing |
 
 ### 2. Search Flow
 

@@ -1,11 +1,11 @@
 ---
-metadata:
-  origin: Supabase
 name: studio-error-handling
 description: Error display and troubleshooting pattern for Supabase Studio. Use when
   showing a failed API request or query error in the UI (AlertError, toast, inline
   message), adding troubleshooting steps for a new error type, or wiring up the AI
   assistant debug button from an error state.
+metadata:
+  origin: Supabase
 ---
 
 # Studio Error Handling Pattern
@@ -57,6 +57,7 @@ if (isError) return <AlertError error={error} subject="Failed to retrieve invoic
 - Use `additionalActions` for retry/navigation; use `hideContactSupport` only when support cannot help on a non-user fault. Prefer early return for primary data and inline `{isError && <AlertError … />}` for secondary panels.
 - **System-fault assumption**: `AlertError`'s default copy for plain or non-user-fault errors (including unclassified 4xxs) tells users to refresh/contact support — don't use it blindly for mutation or client-side user-input errors; use the mutation's `onError` toast or actionable inline copy instead.
 - **Never collapse errors into empty states**: check `isError` before rendering empty states, and distinguish unparseable/dropped records from genuinely empty responses.
+- **Never turn empty results into errors**: zero items (no organizations, no projects) is an empty state with a next action (create, go back, cancel), not an `AlertError`, whose only exit is contacting support. Hooks that resolve data return an explicit empty variant, not an `Error`.
 - **Multi-query views**: consolidate errors into a single `AlertError` rather than sprawling multiple banners, and hide dependent sub-sections whose prerequisite query failed.
 
 ### `ErrorMatcher` (classified errors)

@@ -7,7 +7,7 @@ metadata:
   origin: TanStack
   type: core
   library: '@tanstack/table-core'
-  library_version: '9.3.1'
+  library_version: '9.3.3'
 requires:
   - core
   - table-features

@@ -1,6 +1,4 @@
 ---
-metadata:
-  origin: Supabase
 name: safe-sql-execution
 description: >-
   Provenance-tracked SQL execution rules for Postgres (SafeSqlFragment via
@@ -10,6 +8,8 @@ description: >-
   search/route params, round-tripped DB/snippet SQL, or Run/Apply/Execute SQL
   action (executeSql / executeAnalyticsSql) — even when the task never mentions
   security or SafeSqlFragment.
+metadata:
+  origin: Supabase
 ---
 
 # Safe SQL Execution
@@ -162,7 +162,6 @@ The same provenance model applies to analytics queries targeting `/platform/proj
 - `safeSql` — tagged template accepting only `SafeLogSqlFragment` interpolations (rejects plain strings and Postgres `SafeSqlFragment`)
 - `analyticsLiteral(value)` — escapes string (`''`, `\\`), number, or boolean literals
 - `quotedIdent(value)` — validates `[A-Za-z_][A-Za-z0-9_]*` segments and backtick-quotes dotted identifiers
-- `keyword(value, allowed)` — resolves against an allow-list of pre-branded fragments (e.g. `AND`/`OR`); never returns raw input
 - `joinSqlFragments(fragments, separator)` — composes branded fragments with fixed structural separators
 
 ```ts

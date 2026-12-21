@@ -2,8 +2,8 @@
 name: continuous-learning-v2
 description: Instinct-based learning system that observes sessions via hooks, creates atomic instincts with confidence scoring, and evolves them into skills/commands/agents. v2.1 adds project-scoped instincts to prevent cross-project contamination. Use when capturing lessons from a session, managing instincts, or promoting them into skills, commands, or agents.
 metadata:
-  version: 2.1.0
   origin: ECC
+  version: 2.1.0
 ---
 
 # Continuous Learning v2.1 - Instinct
@@ -148,6 +148,26 @@ Existing users with data at `~/.claude/homunculus` can migrate once:
 ```bash
 bash skills/continuous-learning-v2/scripts/migrate-homunculus.sh
 ```
+
+### Observer Analysis Permissions
+
+The background analysis reads observed session text, so its built-in file tools
+use Claude Code's `--restricted` working-directory boundary. It exposes Read and
+Write, denies MCP tools, and combines `dontAsk` with scoped Edit allowances for
+its instincts directory. Restricted mode removes the special auto-memory file
+permission exception; auto memory is also disabled to avoid loading or prompting
+for it. User, project and local settings files are skipped. Managed settings
+still apply. This is a CLI tool-permission boundary, not an operating-system
+sandbox. It needs Claude Code
+2.1.314 or newer and skips analysis (keeping the observations) on an older CLI,
+or when the instincts directory is relative or has `.`/`..` segments, is not a
+subdirectory of the project directory, is under a `.claude` path (migrate with
+the script above), or contains one of `, ( ) * ? [ ] \ " '` or a control
+character.
+
+Supply any authentication, provider or proxy configuration needed by this child
+through supported environment variables. Restricted mode does not load these
+values from user, project or local `settings.json` files.
 
 ## Quick Start
 

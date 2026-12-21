@@ -5,7 +5,7 @@ license: MIT
 metadata:
   origin: Prisma
   author: prisma
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # Prisma MongoDB Upgrade Path

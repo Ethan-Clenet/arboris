@@ -8,7 +8,7 @@ metadata:
   origin: TanStack
   type: core
   library: '@tanstack/charts'
-  library_version: '1.5.0'
+  library_version: '1.5.1'
 requires:
   - compose-marks-and-views
 sources:
