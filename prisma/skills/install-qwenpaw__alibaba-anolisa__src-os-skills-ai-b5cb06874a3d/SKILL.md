@@ -19,6 +19,8 @@ metadata:
 3. **钉钉 Client Secret** — 即 AppSecret，从钉钉开发者后台获取
 4. **模型名称**（可选）— 默认 `qwen3-max`，可选 `qwen3-235b-a22b-thinking-2507`、`deepseek-v3.2` 等
 
+省略模型名称或传入空字符串 `""` 时，脚本使用默认值。仅含空白的名称会报错。合法的中文、符号和表情会原样保留。
+
 ---
 
 ## 一键部署（推荐）
@@ -27,6 +29,7 @@ metadata:
 
 ```bash
 bash scripts/setup.sh <百炼API_KEY> <钉钉CLIENT_ID> <钉钉CLIENT_SECRET> [模型名称]
+bash scripts/setup.sh --help
 ```
 
 示例：
@@ -36,11 +39,25 @@ bash scripts/setup.sh sk-76f003xxx dingxxxxx your_secret
 bash scripts/setup.sh sk-76f003xxx dingxxxxx your_secret qwen3-235b-a22b-thinking-2507
 ```
 
-脚本会自动完成：检查 uv → 安装 QwenPaw → 创建目录 → 写入配置（替换占位符）→ 验证文件 → 后台启动服务。
+脚本会自动完成：检查 uv → 安装 QwenPaw → 创建目录 → 写入配置（替换占位符）→ 验证文件 → 后台启动服务。传入 `-h` / `--help` 会直接打印用法并正常退出（不执行任何安装或配置写入）；参数校验会在修改环境前去除首尾 ASCII 空白并拒绝裸 `sk-`、纯空白以及包含内部空白或控制字符的凭证或模型名称。
+
+脚本对四个参数只去除首尾的 ASCII 空格、制表符（Tab）、回车（CR）和换行（LF）。这些字符出现在内部时会报错。请先检查复制的原始值，尤其是模型名称的首尾。以下字符出现在任何位置都会使脚本在检查 uv 前以状态码 `1` 退出。
+
+- 非 ASCII 空白，如不换行空格（U+00A0）和全角空格（U+3000），以及零宽空格（U+200B）。
+- 其余 C0 控制字符、DEL（U+007F）和 C1 控制字符（U+0080–U+009F）。
 
 脚本先生成三份 JSON 配置的临时文件，全部写入成功后再逐个替换目标文件。如果模板有误或临时文件写入失败，原有配置会保留。如果替换过程中断，请在重试前核对下方列出的三份配置是否一致。
 
 参数与模板字符串在暂存前会校验是否为合法 UTF-8（包含非法字节或孤立 UTF-16 代理字符时会直接报错退出），读取模板或替换目标文件遇到 `OSError` 时同样输出简洁诊断并清理未发布的临时文件。
+
+模板里的数字必须是 JSON 能表示的有限数字。遇到 `NaN`、`Infinity` 或 `1e400` 这类超出范围的数字时，脚本报错 `<模板路径>: non-finite JSON number` 并退出，原有配置不变，服务也不会启动。把报错模板中的这个数字改成正常数值（`1.0`、`1e-3` 等写法都可以）后重跑脚本。
+
+自定义模板时还要注意以下两种情况。脚本会以同样方式退出，三份原有配置都不变：
+
+- `<模板路径>: JSON number would change when written back`：数字写回后数值会变，例如 `1e-400` 会变成 `0.0`，位数过多的小数会被舍入。减少小数位数，或改用双精度浮点数能保留的值。`1.10`、`1e-3` 这类只改变写法、不改变数值的数字可以正常使用。
+- `<模板路径>: duplicate JSON key in one object`：同一个对象里有重复的键，写回后只会留下最后一个。合并这些内容或删除多余的键。不同对象可以使用同名键。
+
+报错只给出模板路径，不显示键名和数值。
 
 服务启动后会将进程号原子写入 `~/.qwenpaw/qwenpaw.pid`（权限 `0600`），重跑脚本时仅校验并停止该记录对应的当前用户 `qwenpaw app` 进程，避免全局匹配误停其他进程。
 
@@ -54,16 +71,21 @@ bash scripts/setup.sh sk-76f003xxx dingxxxxx your_secret qwen3-235b-a22b-thinkin
 
 ### 步骤 1: 检查并安装 uv
 
-QwenPaw 依赖 `uv` 作为 Python 包管理器。优先通过阿里云镜像安装，失败时用官方脚本兜底：
+QwenPaw 依赖 `uv` 作为 Python 包管理器。安装脚本先检查 `PATH` 中的 `uv`，再检查 `~/.local/bin/uv`，复用第一个能成功输出版本的程序。两处都不可用时才尝试安装。手动操作时可按以下步骤选择命令：
 
 ```bash
-if command -v uv &>/dev/null; then
-  echo "uv 已安装: $(uv --version)"
+uv_command=uv
+if version="$(uv --version 2>/dev/null)" && [ -n "$version" ]; then
+  echo "uv 已安装: $version"
+elif version="$("$HOME/.local/bin/uv" --version 2>/dev/null)" && [ -n "$version" ]; then
+  uv_command="$HOME/.local/bin/uv"
+  echo "uv 已安装: $version ($uv_command)"
 else
   # 方式 1: pip + 阿里云镜像（推荐）
   pip install uv -i https://mirrors.aliyun.com/pypi/simple/
   # 方式 2: 官方安装脚本（pip 不可用时）
   # curl -LsSf https://astral.sh/uv/install.sh | sh
+  # 安装后重新执行本步骤，确认版本再继续。
 fi
 ```
 
@@ -72,9 +94,9 @@ fi
 ```bash
 # 方式 1: 阿里云镜像（推荐）
 if [ -z "${VIRTUAL_ENV:-}" ]; then
-  uv pip install qwenpaw --system --index-url https://mirrors.aliyun.com/pypi/simple/
+  "$uv_command" pip install qwenpaw --system --index-url https://mirrors.aliyun.com/pypi/simple/
 else
-  uv pip install qwenpaw --index-url https://mirrors.aliyun.com/pypi/simple/
+  "$uv_command" pip install qwenpaw --index-url https://mirrors.aliyun.com/pypi/simple/
 fi
 
 # 方式 2: 官方安装脚本（镜像不可用时）

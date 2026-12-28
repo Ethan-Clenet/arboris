@@ -24,7 +24,7 @@ sudo ./scripts/build-kernel.sh srpm 6.6.102-5.2.alnx4.x86_64
 sudo ./scripts/build-kernel.sh install upstream
 ```
 
-> 注意：运行 `build-kernel.sh srpm` 或 `build-kernel.sh upstream` 时，并行编译任务数参数 `jobs`（第 3 个参数，默认 `$(nproc)`）必须为正整数（如 `4`、`8`），否则脚本会在安装依赖前直接拒绝执行；缺少或无 `ID=` 的 `/etc/os-release` 会安全回退为 `unknown`（可通过 `OS_RELEASE_FILE` 覆盖路径）。
+> 注意：运行 `build-kernel.sh srpm` 或 `build-kernel.sh upstream` 时，并行编译任务数参数 `jobs`（第 3 个参数，默认 `$(nproc)`）必须为正整数（如 `4`、`8`），否则脚本会在安装依赖前直接拒绝执行；`menuconfig` 要求标准输入与标准输出均为交互式终端（TTY），会直接连接终端运行而不经过 `tee` 管道（非交互环境请使用 `defconfig`、`tinyconfig` 或 `current`）；缺少或无 `ID=` 的 `/etc/os-release` 会安全回退为 `unknown`（可通过 `OS_RELEASE_FILE` 覆盖路径）。
 
 ---
 
@@ -62,9 +62,9 @@ sudo ./scripts/build-kernel.sh install upstream
 sudo yum install -y \
   gcc gcc-c++ make binutils \
   flex bison \
-  libelf-devel openssl-devel ncurses-devel \
-  pahole perl python3 python3-devel \
-  git ccache dwarves wget curl kmod \
+  elfutils-libelf-devel openssl-devel ncurses-devel \
+  dwarves perl python3 python3-devel \
+  git wget curl kmod \
   rpm-build rpmdevtools
 
 # 创建编译目录
@@ -79,10 +79,15 @@ cd /root/upstream-kernel
 KERNEL_VER=$(curl -sL https://kernel.org/ | grep -o 'linux-[0-9.]*\.tar\.xz' | head -1 | sed 's/linux-//;s/\.tar\.xz//')
 echo "Latest kernel: $KERNEL_VER"
 
-# 下载源码
-wget https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${KERNEL_VER}.tar.xz
-tar -xf linux-${KERNEL_VER}.tar.xz
-cd linux-${KERNEL_VER}
+# 下载源码（按主版本号推导目录；主线 -rc 版本从 git.kernel.org/torvalds/t/ 下载 .tar.gz）
+MAJOR_VER="${KERNEL_VER%%.*}"
+wget "https://cdn.kernel.org/pub/linux/kernel/v${MAJOR_VER}.x/linux-${KERNEL_VER}.tar.xz"
+tar -xf "linux-${KERNEL_VER}.tar.xz"
+cd "linux-${KERNEL_VER}"
+
+# 如需测试主线候选版本（例如 6.13-rc1），可使用脚本或手动下载 .tar.gz 快照：
+# sudo ./scripts/build-kernel.sh upstream 6.13-rc1 8 defconfig
+# wget https://git.kernel.org/torvalds/t/linux-6.13-rc1.tar.gz && tar -xf linux-6.13-rc1.tar.gz
 ```
 
 ### 3. 配置内核
@@ -94,6 +99,9 @@ echo "Architecture: $ARCH"
 
 # 方式 1: 使用当前内核配置（推荐，保留硬件优化）
 cp /boot/config-$(uname -r) .config
+# 清空上游源码树中不存在的发行版证书路径，避免 certs/x509_* 编译失败
+scripts/config --set-str SYSTEM_TRUSTED_KEYS ""
+scripts/config --set-str SYSTEM_REVOCATION_KEYS ""
 make olddefconfig
 
 # 方式 2: 使用默认配置
@@ -102,7 +110,7 @@ make defconfig
 # 方式 3: 最小化配置（适合容器/嵌入式）
 make tinyconfig
 
-# 方式 4: 交互式配置
+# 方式 4: 交互式配置（需要交互式 TTY，勿将 stdout 管道到 tee）
 make menuconfig
 
 # 方式 5: 服务器优化配置
@@ -130,11 +138,11 @@ make olddefconfig
 ARCH=$(uname -m)
 JOBS=$(nproc)  # 使用所有 CPU 核心
 
-# 启用 ccache 加速（可选，可提升 5-10 倍二次编译速度）
+# 启用 ccache 加速（Kbuild 顶层 Makefile 会覆盖环境变量 CC，需在 make 命令行传入）
+MAKE_CC_ARGS=()
 if command -v ccache &>/dev/null; then
-    export CC="ccache gcc"
-    export CXX="ccache g++"
-    echo "Ccache enabled"
+    MAKE_CC_ARGS=("CC=ccache ${CROSS_COMPILE:-}gcc")
+    echo "Ccache enabled (${MAKE_CC_ARGS[0]})"
 fi
 
 # 根据架构设置编译目标
@@ -145,26 +153,30 @@ else
 fi
 
 # 开始编译（后台运行，日志保存到 /tmp/upstream-kernel-build.log）
-make -j$JOBS $IMAGE_TARGET 2>&1 | tee /tmp/upstream-kernel-build.log &
+make "${MAKE_CC_ARGS[@]}" -j"$JOBS" "$IMAGE_TARGET" 2>&1 | tee /tmp/upstream-kernel-build.log &
 echo "Build started, monitor: tail -f /tmp/upstream-kernel-build.log"
 
 # 或前台编译（可见实时进度）
-make -j$JOBS $IMAGE_TARGET
+make "${MAKE_CC_ARGS[@]}" -j"$JOBS" "$IMAGE_TARGET"
 ```
 
 ### 5. 编译模块
 
 ```bash
-# 编译内核模块
-make -j$JOBS modules 2>&1 | tee -a /tmp/upstream-kernel-build.log
+# tinyconfig 等配置可能关闭可加载模块
+if grep -Fxq '# CONFIG_MODULES is not set' .config; then
+    echo "未启用可加载模块，跳过模块编译"
+else
+    make "${MAKE_CC_ARGS[@]}" -j"$JOBS" modules 2>&1 | tee -a /tmp/upstream-kernel-build.log
+fi
 ```
 
 **编译产物：**
 
-| 架构 | 内核镜像 | 内核模块 |
+| 架构 | 内核镜像 | 启用可加载模块时的构建清单 |
 |------|---------|----------|
-| x86_64 | `arch/x86/boot/bzImage` | `drivers/.../*.ko` |
-| aarch64 | `arch/arm64/boot/Image` | `drivers/.../*.ko` |
+| x86_64 | `arch/x86/boot/bzImage` | `modules.order` |
+| aarch64 | `arch/arm64/boot/Image` | `modules.order` |
 
 ---
 
@@ -176,8 +188,8 @@ make -j$JOBS modules 2>&1 | tee -a /tmp/upstream-kernel-build.log
 # 安装依赖和 RPM 构建工具
 sudo yum install -y \
   gcc gcc-c++ make binutils \
-  flex bison libelf-devel openssl-devel ncurses-devel \
-  pahole perl python3 git ccache dwarves \
+  flex bison elfutils-libelf-devel openssl-devel ncurses-devel \
+  dwarves perl python3 git \
   rpm-build rpmdevtools yum-utils
 
 # 创建 RPM 构建目录
@@ -247,21 +259,27 @@ ls -lh /root/rpmbuild/RPMS/x86_64/kernel-*.rpm
 
 ## 安装内核
 
-> 注意：执行 `./scripts/build-kernel.sh install <srpm|upstream> [version]` 时，未知安装方式、缺少匹配的 `kernel-*.rpm` 包或缺少 `linux-<version>` 源码目录都会直接报错并退出。
+> 注意：执行 `./scripts/build-kernel.sh install <srpm|upstream> [version]` 时，未知安装方式、缺少匹配的 `kernel-*.rpm` 包、缺少 `linux-<version>` 源码目录或未找到 GRUB 更新命令（`grub2-mkconfig` / `update-grub` / `grub-mkconfig`）都会直接报错并退出。脚本会按发行版自动调用对应的 GRUB 更新命令，并支持通过 `OUTPUT_DIR`、`WORK_DIR`、`LOG_FILE` 覆盖默认路径。
 
 ### 方式 A: 安装 Upstream 内核
 
 ```bash
 cd /root/upstream-kernel/linux-*
 
-# 安装模块
-sudo make modules_install
+# Linux 6.1 等旧版在关闭模块时拒绝 modules_install。新版仍需安装 modules.builtin*。
+if grep -Fxq '# CONFIG_MODULES is not set' .config &&
+   grep -Eq '^modules[[:space:]]+modules_install:[[:space:]]*$' Makefile; then
+    echo "跳过不支持的模块安装目标"
+else
+    sudo make modules_install
+fi
 
 # 安装内核
 sudo make install
 
-# 更新 GRUB2
-sudo grub2-mkconfig -o /boot/grub2/grub.cfg
+# 更新 GRUB（Alinux4/RPM 使用 grub2-mkconfig，Debian/Ubuntu 使用 update-grub 或 grub-mkconfig）
+sudo grub2-mkconfig -o /boot/grub2/grub.cfg   # Alinux4 / RPM
+# sudo update-grub                             # Debian / Ubuntu
 
 # 重启
 sudo reboot
@@ -305,14 +323,12 @@ dmesg | tail -20
 
 ### 1. 使用 Ccache 加速
 
-```bash
-# 安装
-sudo yum install ccache
+> 注意：ccache 为可选工具，Alinux4 仓库不提供 `ccache` 包（仅有 `ccache-swig`，安装的是 `/usr/bin/ccache-swig`，而非 `/usr/bin/ccache`）；仅在已单独安装 ccache 时使用以下配置。
 
-# 配置 ~/.bashrc
+```bash
+# 配置缓存目录并在 make 命令行传入 CC（Kbuild 会覆盖环境变量 CC）
 export CCACHE_DIR=$HOME/.ccache
-export CC="ccache gcc"
-export CXX="ccache g++"
+make CC="ccache gcc" -j"$(nproc)"
 
 # 查看统计
 ccache --stats
@@ -338,7 +354,7 @@ make -j8
 
 ```bash
 # 只编译修改的部分
-make -j8 && make modules -j8
+make -j8  # 默认目标会在启用 CONFIG_MODULES 时一并编译模块
 
 # 清理特定目录后重新编译
 make M=drivers/net clean && make M=drivers/net -j8
@@ -365,7 +381,7 @@ sudo swapon /swapfile
 
 ```bash
 # 1. 缺少依赖
-sudo yum install gcc make flex bison libelf-devel ncurses-devel
+sudo yum install gcc make flex bison elfutils-libelf-devel ncurses-devel
 
 # 2. 内存不足
 free -h

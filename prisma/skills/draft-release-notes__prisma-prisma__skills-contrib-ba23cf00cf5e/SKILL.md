@@ -1,9 +1,9 @@
 ---
 name: draft-release-notes
 description: >-
-  Author the committed release-notes file for a Prisma 8 release
-  (stable or `8.0.0-rc.N`) by enumerating the merged PRs since the previous
-  release `v*` tag (stable or `-rc.N`), resolving opaque `TML-NNNN:` titles via Linear context
+  Author the committed release-notes file for a Prisma 8 release, a new
+  minor such as `8.1.0`, by enumerating the merged PRs since the previous
+  release `v*` tag, resolving opaque `TML-NNNN:` titles via Linear context
   (never copied verbatim), reading each PR's kind of change, and writing notes
   listed by kind — breaking changes first — into `docs/releases/v<version>.md` plus a
   mirrored `CHANGELOG.md` entry. Use when cutting a release, when the
@@ -17,7 +17,7 @@ metadata:
 
 # Draft release notes
 
-This skill fires inside a release cut (stable or RC-line, both published under `next` and later promoted to `latest`). The release-cutting agent runs it from the `release/<version>` worktree that [`publish-npm-version`](../publish-npm-version/SKILL.md) created, with the target version already known, and produces the committed notes file that **is** the GitHub Release body (the publish workflow ships it verbatim via `gh release create --notes-file docs/releases/v<version>.md`). There is no `--generate-notes` fallback — the file you author here is what every consumer reads.
+This skill fires inside a release cut. A release is a new minor of Prisma 8, published under `next` and later promoted to `latest`. The release-cutting agent runs it from the `release/<version>` worktree that [`publish-npm-version`](../publish-npm-version/SKILL.md) created, with the target version already known, and produces the committed notes file that **is** the GitHub Release body (the publish workflow ships it verbatim via `gh release create --notes-file docs/releases/v<version>.md`). There is no `--generate-notes` fallback — the file you author here is what every consumer reads.
 
 The skill is **prose-driven**: there is no codemod or script to run. You — the agent — do the enumeration, the Linear-context lookup, the check of each pull request's kind of change, and the writing directly, the same way [`record-upgrade-instructions`](../record-upgrade-instructions/SKILL.md) walks you through authoring an upgrade entry rather than running one for you.
 
@@ -25,7 +25,7 @@ The skill is **prose-driven**: there is no codemod or script to run. You — the
 
 Run this skill when **all** of the following hold:
 
-- A release is being cut (stable or `8.0.0-rc.N`) — the target version `$NEXT` is known (computed by `publish-npm-version` step 1, e.g. `8.0.0-rc.2`).
+- A release is being cut — the target version `$NEXT` is known (computed by `publish-npm-version` step 1, e.g. `8.1.0`).
 - You are in the `release/<version>` worktree with the bumped root version and reviewed, assembled upgrade guides committed, following the [upgrade instruction lifecycle](../../upgrade-instructions/README.md).
 - `docs/releases/v$NEXT.md` needs drafting or refreshing after new fragments were incorporated (the PR-mode release-notes gate, `pnpm check:release-notes --mode pr`, requires the notes file).
 
@@ -104,7 +104,7 @@ Each pull request ticks, in its `## Kind of change` section, every kind of chang
 Check the kinds against the diff. Judge the kind yourself from the diff, title and Linear context when:
 
 - the description has no `## Kind of change` section, as for pull requests merged before the section existed, bot pull requests, which the check skips, and fixes merged from a private security advisory, which have no public pull request;
-- the ticked kinds look wrong, for example "No change to behaviour" on a diff that changes the SQL Prisma sends, or "Bug fix" on a change to behaviour the reference documentation describes;
+- the ticked kinds look wrong, for example "No change to behaviour" on a diff that changes the SQL Prisma sends, or "Bug fix" on a change to behaviour the reference documentation describes (for an improved error or warning, **Bug fix** is right only when the old message, advice or handling was a mistake, as [Kinds of change](../../docs/releases/README.md#kinds-of-change) says);
 - the diff rejects input an earlier release accepted (new validation, a removed option, a stricter parser) and **Rejects input that an earlier release accepted** is not ticked.
 
 Keep a list of every judgment you make in this step: each pull request or commit whose kind you chose yourself, whose ticked kinds you changed, or whose **Rejects input that an earlier release accepted** box you added, with what you decided and why. It goes in the release pull request's description (see [`publish-npm-version`](../publish-npm-version/SKILL.md), step 10), so the reviewer checks those choices first.
@@ -124,7 +124,7 @@ Apart from security fixes, a pull request with several kinds goes in the section
 
 Write the entries under the fixed section order from [`docs/releases/README.md`](../../docs/releases/README.md), **omitting any section with no entries**:
 
-1. **Breaking changes** — kind "Breaking change", and the second entry of a security fix that changes described behaviour. Say what the reader must *do*, not just what changed. From release 8.0, name the package or API and its maturity level: within a major only something below GA may break, apart from a security fix, whose entry says so and links its Security fixes entry.
+1. **Breaking changes** — kind "Breaking change", and the second entry of a security fix that changes described behaviour. Say what the reader must *do*, not just what changed. Name the package or API and its maturity level: within a major only something below GA may break, apart from a security fix, whose entry says so and links its Security fixes entry.
 2. **Security fixes** — kind "Security fix".
 3. **Features** — kind "New feature".
 4. **Bug fixes** — kind "Bug fix".

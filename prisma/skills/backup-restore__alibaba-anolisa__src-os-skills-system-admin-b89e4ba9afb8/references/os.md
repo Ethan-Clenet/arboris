@@ -48,17 +48,20 @@ sudo restic init \
 ### 备份整个系统
 
 ```bash
-# 排除虚拟文件系统和临时目录（/proc /sys /dev /run /tmp 等不含需要备份的持久数据）
+# 排除虚拟文件系统和临时目录的内容（/proc /sys /dev /run /tmp 等不含需要备份的持久数据）
+# 写成 /proc/* 可保留空目录，恢复后的系统需要这些挂载点
+backup_host=${RESTIC_HOST:-$(uname -n)}
 sudo restic -r /backups/system-repo \
     --password-file /root/.restic-password \
     backup / \
-    --exclude=/proc \
-    --exclude=/sys \
-    --exclude=/dev \
-    --exclude=/run \
-    --exclude=/tmp \
-    --exclude=/mnt \
-    --exclude=/media \
+    --host "${backup_host:?无法确定备份主机}" \
+    --exclude='/proc/*' \
+    --exclude='/sys/*' \
+    --exclude='/dev/*' \
+    --exclude='/run/*' \
+    --exclude='/tmp/*' \
+    --exclude='/mnt/*' \
+    --exclude='/media/*' \
     --exclude=/lost+found \
     --exclude=/backups \
     --tag "full-system"
@@ -100,11 +103,18 @@ sudo restic -r /backups/system-repo \
 
 ### 快照清理策略
 
+手动备份和下方的定时任务共用仓库。restic 默认按主机和路径分组，清理时可能只保留当天较新的定时快照，删除手动快照。
+清理时请指定备份时的主机名、路径和标签。若设置了 `RESTIC_HOST`，请沿用备份时的值。
+先预览本机 `/` 的 `full-system` 快照，确认待删除列表后再去掉 `--dry-run` 执行。
+
 ```bash
 # 保留策略：7 个每日 + 4 个每周 + 3 个每月，同时清理孤立数据块
+backup_host=${RESTIC_HOST:-$(uname -n)}
 sudo restic -r /backups/system-repo \
     --password-file /root/.restic-password \
     forget \
+    --host "${backup_host:?无法确定备份主机}" --path / --tag full-system \
+    --dry-run \
     --keep-daily 7 \
     --keep-weekly 4 \
     --keep-monthly 3 \
@@ -128,26 +138,34 @@ set -euo pipefail
 
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 DEST="/backups/system"
+BACKUP_FILE="${DEST}/system_${TIMESTAMP}.tar.gz"
 mkdir -p "$DEST"
 
-# -p 保留文件权限，排除虚拟文件系统和备份目录本身
-sudo tar -czpf "${DEST}/system_${TIMESTAMP}.tar.gz" \
-    --exclude=/proc \
-    --exclude=/sys \
-    --exclude=/dev \
-    --exclude=/run \
-    --exclude=/tmp \
-    --exclude=/mnt \
-    --exclude=/media \
+umask 077
+TMP_BACKUP=$(mktemp "${DEST}/.system_${TIMESTAMP}.XXXXXX")
+trap '[ -z "$TMP_BACKUP" ] || rm -f -- "$TMP_BACKUP"' EXIT
+
+# -p 保留文件权限；用 /proc/* 只排除目录内容，保留恢复时需要的挂载点
+sudo tar -czpf "$TMP_BACKUP" \
+    --exclude='/proc/*' \
+    --exclude='/sys/*' \
+    --exclude='/dev/*' \
+    --exclude='/run/*' \
+    --exclude='/tmp/*' \
+    --exclude='/mnt/*' \
+    --exclude='/media/*' \
     --exclude=/lost+found \
     --exclude="$DEST" \
     /
 
-echo "系统备份完成：${DEST}/system_${TIMESTAMP}.tar.gz"
-echo "文件大小：$(du -sh "${DEST}/system_${TIMESTAMP}.tar.gz" | cut -f1)"
+sudo mv -fT -- "$TMP_BACKUP" "$BACKUP_FILE"
+TMP_BACKUP=""
+
+echo "系统备份完成：$BACKUP_FILE"
+echo "文件大小：$(du -sh "$BACKUP_FILE" | cut -f1)"
 
 # 验证归档可读性
-tar -tzf "${DEST}/system_${TIMESTAMP}.tar.gz" | tail -5
+tar -tzf "$BACKUP_FILE" | tail -5
 ```
 
 ### 从 tar 恢复系统
@@ -175,15 +193,21 @@ sudo tar -xzpf /backups/system/system_20240315.tar.gz -C /mnt/newroot
 2. **用 `lsblk` 确认源和目标设备名**，让用户二次确认
 3. **确保目标设备没有被挂载**
 
+将下面的备份和恢复示例分别作为 Bash 脚本运行。备份前确认 `/backups` 位于源盘之外，可写且有空间同时存放旧镜像和临时文件。校验会额外完整读取一次压缩包。
+
 ```bash
+#!/bin/bash
+set -euo pipefail
+
 # 第一步：查看磁盘分区信息，确认设备名
-lsblk
+lsblk -b
 sudo fdisk -l
 
 # 第二步：让用户确认后再执行
+IMAGE="/backups/disk_vda_$(date +%Y%m%d).img.gz"
 echo "请确认以下信息："
 echo "  源设备：/dev/vda"
-echo "  目标文件：/backups/disk_vda_$(date +%Y%m%d).img.gz"
+echo "  目标文件：$IMAGE（校验成功后替换同名镜像）"
 echo "输入 YES 继续（区分大小写）："
 read -r CONFIRM
 if [ "$CONFIRM" != "YES" ]; then
@@ -192,17 +216,39 @@ if [ "$CONFIRM" != "YES" ]; then
 fi
 
 # 第三步：备份整块磁盘（含分区表）
-# bs=4M 提高吞吐，conv=fsync 确保数据落盘
-sudo dd if=/dev/vda bs=4M status=progress conv=fsync \
-    | gzip > "/backups/disk_vda_$(date +%Y%m%d).img.gz"
+# 在同一目录暂存。dd 写入管道，压缩文件由 gzip 写入。
+PART=$(mktemp "$IMAGE.part.XXXXXXXX")
+trap 'rm -f -- "$PART"' EXIT
+sudo dd if=/dev/vda bs=4M status=progress | gzip > "$PART"
+BYTES=$(gzip -dc -- "$PART" | wc -c)
+if [ "$BYTES" -eq 0 ]; then
+    echo "源盘未读出数据，保留原镜像" >&2
+    exit 1
+fi
+sync "$PART"
+mv -T -- "$PART" "$IMAGE"
+trap - EXIT
+echo "备份完成，镜像 $IMAGE 解压后为 $BYTES 字节。请记录源盘容量供恢复时核对。"
 ```
 
 ### dd 恢复
 
+先完整解压并统计字节数，确认压缩包可读且镜像非空。将字节数与备份时的源盘容量核对，确认目标盘容量足够。写入期间不要改动镜像。写入一旦开始，中途失败也无法自动回滚。
+
 ```bash
+#!/bin/bash
+set -euo pipefail
+
+IMAGE=/backups/disk_vda_20240315.img.gz
+BYTES=$(gzip -dc -- "$IMAGE" | wc -c)
+if [ "$BYTES" -eq 0 ]; then
+    echo "镜像为空，停止恢复" >&2
+    exit 1
+fi
+
 # 恢复前再次确认目标设备——此操作会完全覆盖目标磁盘，不可逆
-lsblk
-echo "即将恢复到 /dev/vdb，该磁盘所有数据将被覆盖"
+lsblk -b
+echo "即将把 $IMAGE（$BYTES 字节）恢复到 /dev/vdb，该磁盘所有数据将被覆盖"
 echo "输入 YES 继续："
 read -r CONFIRM
 if [ "$CONFIRM" != "YES" ]; then
@@ -210,7 +256,7 @@ if [ "$CONFIRM" != "YES" ]; then
     exit 0
 fi
 
-gunzip -c /backups/disk_vda_20240315.img.gz \
+gzip -dc -- "$IMAGE" \
     | sudo dd of=/dev/vdb bs=4M status=progress conv=fsync
 ```
 
@@ -225,26 +271,14 @@ gunzip -c /backups/disk_vda_20240315.img.gz \
 sudo lvs
 sudo vgs
 
-# 创建快照（快照大小建议为原始卷的 20%，根据写入频率调整）
-sudo lvcreate -L 5G -s -n root_snap /dev/aliyun_vg/root
-
-# 查看快照状态（snap_percent 显示空间使用率）
-sudo lvs -o +snap_percent
-
-# 挂载快照（只读查看或备份）
-sudo mkdir -p /mnt/snap
-sudo mount -o ro /dev/aliyun_vg/root_snap /mnt/snap
-
-# 从挂载的快照创建 tar 备份
-sudo tar -czf "/backups/system/system_snap_$(date +%Y%m%d).tar.gz" \
-    --exclude=/mnt/snap/proc \
-    --exclude=/mnt/snap/sys \
-    -C /mnt/snap .
-
-# 卸载并删除快照（快照空间写满会失效，用完及时清理）
-sudo umount /mnt/snap
-sudo lvremove -f /dev/aliyun_vg/root_snap
+# 唯一实现见 scripts/lvm_snapshot_backup.sh：创建只读快照、只读挂载并 tar 备份，
+# 仅在 tar 成功后发布 0600 归档，退出或收到 HUP/INT/TERM 时终止 tar 并清理临时文件、挂载点和快照，保留失败或中断退出码
+sudo bash scripts/lvm_snapshot_backup.sh
 ```
+
+> 如果 `blkid` 探测失败，脚本会在挂载前停止，尝试移除快照并保留 `blkid` 的退出码。如果探测成功但文件系统类型为空或仅含空白字符，脚本也会停止并尝试移除快照，退出码为 `1`。
+>
+> 脚本按 `blkid` 结果选择挂载选项（XFS 用 `ro,nouuid`，ext4 用 `ro`），挂载失败不会生成空备份；归档先写入备份目录内权限为 `0600` 的临时文件，`tar` 成功后才原子重命名为最终文件名，`tar` 失败时删除临时文件，不会留下半成品归档；收到 `HUP`/`INT`/`TERM` 中断信号时会先终止并等待 `tar` 退出，再清理临时文件、卸载挂载点并移除快照，以 `129`/`130`/`143` 退出；`umount` 失败时保留快照并打印快照路径，`lvremove` 失败时同样打印快照路径，退出码保持为失败命令或中断信号的退出码。
 
 ---
 
@@ -259,12 +293,20 @@ set -euo pipefail
 DEST="/backups/etc"
 KEEP_DAYS=60
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+BACKUP_FILE="${DEST}/etc_${TIMESTAMP}.tar.gz"
 
 mkdir -p "$DEST"
 
-sudo tar -czf "${DEST}/etc_${TIMESTAMP}.tar.gz" /etc
+umask 077
+TMP_BACKUP=$(mktemp "${DEST}/.etc_${TIMESTAMP}.XXXXXX")
+trap '[ -z "$TMP_BACKUP" ] || rm -f -- "$TMP_BACKUP"' EXIT
 
-echo "[OK] /etc 备份完成：$(du -sh "${DEST}/etc_${TIMESTAMP}.tar.gz" | cut -f1)"
+sudo tar -czf "$TMP_BACKUP" /etc
+
+sudo mv -fT -- "$TMP_BACKUP" "$BACKUP_FILE"
+TMP_BACKUP=""
+
+echo "[OK] /etc 备份完成：$(du -sh "$BACKUP_FILE" | cut -f1)"
 
 find "$DEST" -name "etc_*.tar.gz" -mtime +"${KEEP_DAYS}" -delete
 ```
@@ -290,6 +332,9 @@ sudo restic -r /backups/system-repo \
     restore latest --target /mnt
 
 # 3. 挂载虚拟文件系统（chroot 前必须）
+# 旧备份可能不含这些空目录，先补齐
+sudo mkdir -p /mnt/{proc,sys,dev,run,tmp,mnt,media}
+sudo chmod 1777 /mnt/tmp
 sudo mount --bind /proc /mnt/proc
 sudo mount --bind /sys /mnt/sys
 sudo mount --bind /dev /mnt/dev
@@ -350,22 +395,25 @@ trap 'echo "[FAIL] 系统备份在第 $LINENO 行失败"; exit 1' ERR
 
 export RESTIC_REPOSITORY="/backups/system-repo"
 export RESTIC_PASSWORD_FILE="/root/.restic-password"
+backup_host=${RESTIC_HOST:-$(uname -n)}
 
 # 执行备份
 restic backup / \
-    --exclude=/proc \
-    --exclude=/sys \
-    --exclude=/dev \
-    --exclude=/run \
-    --exclude=/tmp \
-    --exclude=/mnt \
-    --exclude=/media \
+    --host "${backup_host:?无法确定备份主机}" \
+    --exclude='/proc/*' \
+    --exclude='/sys/*' \
+    --exclude='/dev/*' \
+    --exclude='/run/*' \
+    --exclude='/tmp/*' \
+    --exclude='/mnt/*' \
+    --exclude='/media/*' \
     --exclude=/lost+found \
     --exclude="$RESTIC_REPOSITORY" \
     --tag "scheduled"
 
-# 应用保留策略并清理旧数据
+# 只对本机根目录的 scheduled 快照应用保留策略
 restic forget \
+    --host "$backup_host" --path / --tag scheduled \
     --keep-daily 7 \
     --keep-weekly 4 \
     --keep-monthly 3 \

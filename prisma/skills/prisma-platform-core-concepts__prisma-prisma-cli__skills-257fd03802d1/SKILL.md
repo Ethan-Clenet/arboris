@@ -3,7 +3,7 @@ name: prisma-platform-core-concepts
 metadata:
   origin: Prisma
   library: "prisma"
-  library_version: "8.0.0-rc.45"
+  library_version: "8.0.1"
   version: 2026.9.2
 description: >-
   Use when hosting, deploying, or operating an app on the Prisma Platform:
@@ -363,11 +363,11 @@ code written against it runs unchanged on the platform.
 Services receive their environment variables when they deploy. You set two
 kinds:
 
-1. **Branch variables** are stored in a **variable group** on the project.
-   Each branch receives exactly one group, and every service on that branch
-   gets the group's values.
+1. **Variable groups** are stored on the project. Each branch receives
+   exactly one group, and every service on that branch gets the group's
+   values.
 2. **Service variables** are stored on one service. For that service only,
-   they win over branch variables with the same key.
+   they win over the group's value for the same key.
 
 Every project has two built-in groups, `production` and `preview`. A project
 can also have up to ten **custom groups**. Each custom group has one rule on
@@ -391,7 +391,7 @@ layer wins:
 2. the branch's overrides, if any exist;
 3. the service's own service variables.
 
-**Prefer branch variables.** They follow the branch: a new git branch that a
+**Prefer variable groups.** They follow the branch: a new git branch that a
 group's rule matches gets that group's values on its first deploy, with no
 manual step. Each new branch also gets its own database, buckets, and
 services, so it gets a complete working environment with the right
@@ -402,10 +402,10 @@ Rules that bite:
 
 1. Values are write-only. Listing shows keys, never values, and no API
    returns them. To change a value you replace it.
-2. A change reaches a service on its next deploy. Change branch variables at
+2. A change reaches a service on its next deploy. Change a group's variables at
    any time, then deploy. Service variables change only together with a
    deploy of that service.
-3. Manage branch variables with the `project variable` group. Every write
+3. Manage the variables in groups with the `project variable` commands. Every write
    names a group with `--group <name>`, such as `--group production` or
    `--group preview`; no write picks a group by default. `--file` imports a
    dotenv file. A delete needs the key as consent when the run is not
@@ -428,8 +428,8 @@ Rules that bite:
    delete one with `project env delete KEY --branch <name> --confirm KEY`.
    Overrides and the `project env`
    commands will soon be deprecated, and every `project env` command warns
-   about it. Do not add new overrides: put the value in a branch variable in
-   a custom group, or in a service variable when only one service reads it.
+   about it. Do not add new overrides: put the value in a custom group, or in
+   a service variable when only one service reads it.
 9. `DATABASE_URL` is managed for you when the module declares a database:
    previews get their own fresh database's URL, production gets the
    production database's. Only set it yourself for databases the platform
@@ -507,6 +507,13 @@ Windows is not supported for the local stack yet.
     `.github/workflows/prisma-deploy.yml`, which must exist on the pushed
     branch; without it the platform records the branch and deploys nothing,
     and no error is raised anywhere.
+12. **A push to a connected repository failed to build.** `prisma build list`
+    shows why the newest failed build failed; `prisma build logs <id>` shows
+    it for any other. A common cause is a variable that only production has:
+    a preview never gets the `production` group's values, so add the variable
+    to the group the branch receives (`preview`, unless a custom group matches
+    it). Then build again: push, with an empty commit if nothing else
+    changed, or have a person choose Retry on the build's page in the Console.
 
 ## What the platform doesn't do yet
 
@@ -516,8 +523,9 @@ Name the gap instead of inventing an API:
    lists. Branches are created by pushing or by deploying an environment,
    and removed by deleting the upstream git branch; there is no CLI teardown
    verb for an environment yet.
-2. **No build retry.** A failed build is finished; the retry is the next
-   push or the next deploy.
+2. **No build retry from the CLI.** Push or deploy again. The Console offers
+   Retry on a failed or cancelled build that Prisma ran from the connected
+   repository, when it is the newest build of its branch.
 3. **No reading environment-variable values back**, anywhere. This is a
    security stance, not a missing feature, but agents look for it often
    enough to name here.

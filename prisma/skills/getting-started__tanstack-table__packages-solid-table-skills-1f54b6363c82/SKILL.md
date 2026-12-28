@@ -5,7 +5,7 @@ metadata:
   origin: TanStack
   type: framework
   library: '@tanstack/solid-table'
-  library_version: '9.3.3'
+  library_version: '9.3.8'
   framework: solid
 requires:
   - '@tanstack/table-core#core'
