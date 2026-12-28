@@ -144,7 +144,7 @@ describe('resolveSkillGithubUrl', () => {
     })
     expect(lock.skills['ffmpeg-skill']).toMatchObject({
       source: 'kajisho5/ffmpeg-skill',
-      skillPath: 'SKILL.md',
+      skillPath: 'skills/ffmpeg-skill/SKILL.md',
       commit: '738ed63beeaa54e8769c7e771afd0d796ee2ab27',
     })
     expect(lock.skills['ffmpeg-skill'].computedHash).toMatch(/^[a-f0-9]{64}$/)

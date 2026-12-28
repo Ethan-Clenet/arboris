@@ -25,11 +25,16 @@ set -euo pipefail
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 SOURCE="/path/to/project"
 DEST="/path/to/backups"
+BACKUP_FILE="${DEST}/workspace_${TIMESTAMP}.tar.gz"
 
 mkdir -p "$DEST"
 
+umask 077
+TMP_BACKUP=$(mktemp "${DEST}/.workspace_${TIMESTAMP}.XXXXXX")
+trap '[ -z "$TMP_BACKUP" ] || rm -f -- "$TMP_BACKUP"' EXIT
+
 # 排除依赖目录(node_modules/vendor)、缓存(__pycache__)、日志、Git 历史
-tar -czf "${DEST}/workspace_${TIMESTAMP}.tar.gz" \
+tar -czf "$TMP_BACKUP" \
     --exclude='node_modules' \
     --exclude='vendor' \
     --exclude='__pycache__' \
@@ -37,22 +42,34 @@ tar -czf "${DEST}/workspace_${TIMESTAMP}.tar.gz" \
     --exclude='.git' \
     -C "$(dirname "$SOURCE")" "$(basename "$SOURCE")"
 
-echo "备份完成：${DEST}/workspace_${TIMESTAMP}.tar.gz"
-echo "文件大小：$(du -sh "${DEST}/workspace_${TIMESTAMP}.tar.gz" | cut -f1)"
+mv -fT -- "$TMP_BACKUP" "$BACKUP_FILE"
+TMP_BACKUP=""
+
+echo "备份完成：$BACKUP_FILE"
+echo "文件大小：$(du -sh "$BACKUP_FILE" | cut -f1)"
 ```
 
 ### 方法二：rsync 增量同步
 
-适合：大型项目、频繁备份、只同步变更文件
+适合：需要按时间点恢复完整项目的本地备份。先暂停写入，将备份目录放在项目之外。首次保留 `PREVIOUS` 为空，后续可填入上次成功输出的绝对路径。使用 `--link-dest` 时，新旧快照须位于支持硬链接的同一文件系统。未变的文件共享数据，切勿直接编辑快照或在其中构建项目。`--checksum` 会读取文件内容，以识别大小和修改时间都相同的改动。
 
 ```bash
-# 增量备份：将变更文件保存到以日期命名的子目录中
-rsync -av --delete \
-    --exclude='node_modules' \
-    --exclude='__pycache__' \
-    --backup \
-    --backup-dir="/backups/incremental/$(date +%Y%m%d)" \
-    /path/to/project/ /backups/current/
+(
+    set -eu
+    SOURCE="/path/to/project"
+    DEST="/backups/snapshots"
+    PREVIOUS=""
+    options=(-a --checksum --exclude=node_modules --exclude=__pycache__)
+    if [[ -n "$PREVIOUS" ]]; then
+        [[ "$PREVIOUS" = /* && -d "$PREVIOUS" ]] || { echo "上次快照路径无效" >&2; exit 1; }
+        options+=(--link-dest="$PREVIOUS")
+    fi
+    mkdir -p "$DEST"
+    run=$(mktemp -d "$DEST/$(date +%Y%m%d_%H%M%S).XXXXXX")
+    rsync "${options[@]}" -- "$SOURCE/" "$run/partial/"
+    mv -T -- "$run/partial" "$run/tree"
+    printf '%s\n' "$run/tree"
+)
 ```
 
 ### 方法三：Git Bundle（代码仓库）
@@ -75,6 +92,8 @@ git bundle verify "$BUNDLE_FILE"
 
 ## 数据库备份
 
+以下压缩示例从 `backup-restore` 技能目录运行，需安装对应数据库客户端、Bash、gzip 和 GNU coreutils。`scripts/dump_sql_gzip.sh` 在目标目录内写入临时文件，导出和压缩都成功后才用硬链接发布权限为 `0600` 的归档。文件系统须支持硬链接；若同名文件已存在，命令失败并保留原文件。请检查退出状态，不能仅凭 gzip 文件可解压判断导出完整。
+
 ### MySQL / MariaDB
 
 > 以下为基础示例。涉及一致性语义（`--single-transaction` 与 FTWRL 的
@@ -87,21 +106,42 @@ DB_USER="root"
 DEST="/backups/db"
 mkdir -p "$DEST"
 
-# 备份单个数据库
-mysqldump -u "$DB_USER" -p "$DB_NAME" \
-    | gzip > "${DEST}/mysql_${DB_NAME}_$(date +%Y%m%d_%H%M%S).sql.gz"
-
-# 备份所有数据库
-mysqldump -u root -p --all-databases \
-    | gzip > "${DEST}/mysql_all_$(date +%Y%m%d_%H%M%S).sql.gz"
+# 先备份单个数据库，成功后再备份所有数据库
+bash scripts/dump_sql_gzip.sh "${DEST}/mysql_${DB_NAME}_$(date +%Y%m%d_%H%M%S).sql.gz" \
+    mysqldump -u "$DB_USER" -p "$DB_NAME" &&
+bash scripts/dump_sql_gzip.sh "${DEST}/mysql_all_$(date +%Y%m%d_%H%M%S).sql.gz" \
+    mysqldump -u root -p --all-databases
 ```
 
 ### SQLite
 
+将 `SOURCE` 设为已初始化数据库的绝对路径。用支持 `-readonly` 的 SQLite
+客户端只读打开源库，避免路径拼错时创建空库。`.backup` 会包含已提交到 WAL
+的数据，但也可能复制损坏的数据页。发布前对快照运行
+[`PRAGMA quick_check`](https://sqlite.org/pragma.html#pragma_quick_check)，
+这会额外读取一次快照，不能替代恢复演练。只有校验通过后才会替换同一秒的旧备份。
+
 ```bash
-# 使用 SQLite 内置备份命令（比直接复制文件更安全，不会读到半写状态）
-sqlite3 /path/to/database.db \
-    ".backup '/backups/db/sqlite_$(date +%Y%m%d_%H%M%S).db'"
+(
+    set -eu
+    umask 077
+    SOURCE="/path/to/database.db"
+    DEST="/backups/db"
+    [[ "$SOURCE" = /* && -f "$SOURCE" && -s "$SOURCE" ]] || {
+        echo "请指定非空 SQLite 数据库文件的绝对路径" >&2
+        exit 1
+    }
+    # 只把生成的临时文件名传给 .backup，以免目录名中的引号影响解析。
+    mkdir -p -- "$DEST" && cd -- "$DEST" || exit 1
+    BACKUP_FILE="sqlite_$(date +%Y%m%d_%H%M%S).db" || exit 1
+    TMP_BACKUP=$(mktemp .sqlite_XXXXXXXX) || exit 1
+    trap 'rm -f -- "$TMP_BACKUP" "$TMP_BACKUP-journal" "$TMP_BACKUP-wal" "$TMP_BACKUP-shm"' EXIT
+    sqlite3 -batch -bail -init /dev/null -readonly "$SOURCE" ".backup $TMP_BACKUP" || exit 1
+    check=$(sqlite3 -batch -bail -init /dev/null -readonly "$TMP_BACKUP" 'PRAGMA quick_check;') || exit 1
+    [[ "$check" = ok ]] || { echo "SQLite 快照校验失败" >&2; exit 1; }
+    mv -fT -- "$TMP_BACKUP" "$BACKUP_FILE" || exit 1
+    printf '%s/%s\n' "$PWD" "$BACKUP_FILE"
+)
 ```
 
 ### PostgreSQL
@@ -110,13 +150,11 @@ sqlite3 /path/to/database.db \
 DEST="/backups/db"
 mkdir -p "$DEST"
 
-# 备份单个数据库
-pg_dump -U postgres myapp \
-    | gzip > "${DEST}/pg_myapp_$(date +%Y%m%d_%H%M%S).sql.gz"
-
-# 备份所有数据库
-pg_dumpall -U postgres \
-    | gzip > "${DEST}/pg_all_$(date +%Y%m%d_%H%M%S).sql.gz"
+# 先备份单个数据库，成功后再备份所有数据库
+bash scripts/dump_sql_gzip.sh "${DEST}/pg_myapp_$(date +%Y%m%d_%H%M%S).sql.gz" \
+    pg_dump -U postgres myapp &&
+bash scripts/dump_sql_gzip.sh "${DEST}/pg_all_$(date +%Y%m%d_%H%M%S).sql.gz" \
+    pg_dumpall -U postgres
 ```
 
 ---
@@ -141,13 +179,22 @@ echo "已恢复到：$RESTORE_TO"
 
 ### 从 rsync 备份恢复
 
-```bash
-# 从最新同步恢复
-rsync -av /backups/current/ /path/to/restore/
+将 `SNAPSHOT` 设为所选备份成功时输出的 `.../tree` 绝对路径。跳过失败时留下的 `partial` 目录。恢复到全新的目录，核对内容后再切换工作区。
 
-# 从指定日期的增量备份恢复
-rsync -av /backups/incremental/20240315/ /path/to/restore/
+```bash
+(
+    set -eu
+    SNAPSHOT=""
+    [[ "$SNAPSHOT" = /* && -d "$SNAPSHOT" ]] || { echo "请指定完整快照" >&2; exit 1; }
+    DEST="/path/to/restore"
+    mkdir -p "$DEST"
+    target=$(mktemp -d "$DEST/workspace.XXXXXX")
+    rsync -a -- "$SNAPSHOT/" "$target/"
+    printf '%s\n' "$target"
+)
 ```
+
+旧版备份可将 `SNAPSHOT` 设为 `/backups/current` 恢复最新同步。旧的 `--backup-dir` 日期目录仅保存被替换或删除的旧文件，适合单独找回文件。它会遗漏未变的文件，叠加到最新副本上也会保留后来新增的文件，同日多次同步还可能覆盖旧版本，因此无法据此还原完整的历史时间点。
 
 ### 从 Git Bundle 恢复
 
@@ -167,24 +214,63 @@ git remote set-url origin <原始远程地址>
 > 安全检查清单为准。
 
 ```bash
-# 恢复前建议先备份当前数据库（避免误操作）
-mysqldump -u root -p "$DB_NAME" | gzip > /tmp/pre_restore_backup.sql.gz
-
-# 从压缩备份恢复
-gunzip -c /backups/db/mysql_myapp_20240315.sql.gz \
-    | mysql -u root -p "$DB_NAME"
+# 从 backup-restore 技能目录运行，确认目标数据库和备份文件后再执行
+(
+    set -o pipefail
+    DEST="/backups/db"
+    SOURCE="$DEST/mysql_myapp_20240315.sql.gz"
+    : "${DB_NAME:?请先设置并确认目标数据库 DB_NAME}"
+    gzip -t -- "$SOURCE" || exit 1
+    # 恢复前先备份当前数据库。导出、压缩或发布失败时停止。
+    bash scripts/dump_sql_gzip.sh "$DEST/pre_restore_$(date +%Y%m%d_%H%M%S).sql.gz" \
+        mysqldump -u root -p "$DB_NAME" || exit 1
+    gunzip -c -- "$SOURCE" | mysql -u root -p "$DB_NAME"
+)
 ```
 
 ### PostgreSQL 恢复
 
-```bash
-# 恢复单个数据库
-gunzip -c /backups/db/pg_myapp_20240315.sql.gz \
-    | psql -U postgres myapp
+按归档类型选一种方式。归档损坏或任一条 SQL 出错时，命令停止并返回非零状态，此时不要当作已恢复。目标服务器和 `psql` 的版本不要低于导出时的版本。
 
-# 恢复所有数据库
-gunzip -c /backups/db/pg_all_20240315.sql.gz \
-    | psql -U postgres
+#### 单个数据库
+
+用于 `pg_dump` 生成的归档。恢复到新建的空库，核对数据后再切换应用。若 `DB_NAME` 已存在，`createdb` 会失败，原库不变。归档中用到的角色须事先存在。SQL 在同一事务中执行，出错时回滚，只留下空库，确认后删除即可重试。
+
+```bash
+(
+    set -o pipefail
+    SOURCE="/backups/db/pg_myapp_20240315_143022.sql.gz"
+    : "${DB_NAME:?请先设置新数据库名 DB_NAME}"
+    gzip -t -- "$SOURCE" || exit 1
+    createdb -U postgres -T template0 -- "$DB_NAME" || exit 1
+    gunzip -c -- "$SOURCE" \
+        | psql -X -v ON_ERROR_STOP=1 --single-transaction -U postgres -d "$DB_NAME" -f -
+)
+```
+
+#### 所有数据库
+
+用于 `pg_dumpall` 生成的归档。只恢复到新初始化的空集群，用 `PGHOST` 和 `PGPORT` 指定目标。集群中已有其他数据库或角色时，命令在写入前停止。归档总会创建新集群自带的 `postgres` 角色，下面跳过这一条，否则会报错停止。整库恢复无法放进一个事务，失败后请重新初始化空集群再试。
+
+```bash
+(
+    set -o pipefail
+    SOURCE="/backups/db/pg_all_20240315_143022.sql.gz"
+    gzip -t -- "$SOURCE" || exit 1
+    existing=$(psql -X -At -v ON_ERROR_STOP=1 -U postgres -d postgres -c "
+        SELECT datname FROM pg_database
+        WHERE datname NOT IN ('postgres', 'template0', 'template1')
+        UNION ALL
+        SELECT rolname FROM pg_roles
+        WHERE rolname <> 'postgres' AND rolname !~ '^pg_'") || exit 1
+    if [ -n "$existing" ]; then
+        printf '目标集群不是空集群，停止恢复。已有：\n%s\n' "$existing" >&2
+        exit 1
+    fi
+    gunzip -c -- "$SOURCE" \
+        | LC_ALL=C sed '1,/^CREATE ROLE postgres;$/{/^CREATE ROLE postgres;$/d;}' \
+        | psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -f -
+)
 ```
 
 ---
@@ -211,7 +297,23 @@ du -sh /backups/workspace_*.tar.gz | sort -h
 ```bash
 #!/bin/bash
 set -euo pipefail
-trap 'echo "[FAIL] 备份在第 $LINENO 行失败"; exit 1' ERR
+
+fail() {
+    printf '[FAIL] %s\n' "$2" >&2
+    exit "$1"
+}
+trap 'fail "$?" "备份在第 $LINENO 行失败"' ERR
+
+verify_archive() {
+    # Some tar implementations accept a zero-byte file as an empty archive.
+    [[ -f "$1" && -s "$1" ]] || return 1
+    tar -tzf "$1" > /dev/null
+}
+
+rotate_backups() {
+    find "$DEST" -name "workspace_*.tar.gz" -mtime +"${KEEP_DAYS}" -delete \
+        || fail "$?" "清理旧备份失败（$DEST）"
+}
 
 SOURCE="/path/to/project"
 DEST="/backups/workspace"
@@ -228,20 +330,26 @@ if [ "$AVAIL_KB" -lt "$((SOURCE_KB * 2))" ]; then
     echo "[WARN] 目标空间可能不足：可用 $((AVAIL_KB/1024))MB，源数据 $((SOURCE_KB/1024))MB"
 fi
 
+umask 077
+TMP_BACKUP=$(mktemp "${DEST}/.workspace_${TIMESTAMP}.XXXXXX")
+trap '[ -z "$TMP_BACKUP" ] || rm -f -- "$TMP_BACKUP"' EXIT
+
 # 执行备份
-tar -czf "$BACKUP_FILE" \
+tar -czf "$TMP_BACKUP" \
     --exclude='node_modules' \
     --exclude='__pycache__' \
     --exclude='*.log' \
-    -C "$(dirname "$SOURCE")" "$(basename "$SOURCE")"
+    -C "$(dirname "$SOURCE")" "$(basename "$SOURCE")" \
+    || fail "$?" "创建归档失败（$BACKUP_FILE）"
 
-# 验证备份文件
-tar -tzf "$BACKUP_FILE" > /dev/null \
-    && echo "[OK] 备份成功：$BACKUP_FILE ($(du -sh "$BACKUP_FILE" | cut -f1))" \
-    || echo "[FAIL] 备份失败，请检查日志"
+verify_archive "$TMP_BACKUP" \
+    || fail "$?" "归档校验失败，已保留旧备份（$BACKUP_FILE）"
 
-# 清理超过保留期的旧备份
-find "$DEST" -name "workspace_*.tar.gz" -mtime +"${KEEP_DAYS}" -delete
+mv -fT -- "$TMP_BACKUP" "$BACKUP_FILE"
+TMP_BACKUP=""
+
+rotate_backups
+echo "[OK] 备份成功：$BACKUP_FILE ($(du -sh "$BACKUP_FILE" | cut -f1))"
 echo "已清理 ${KEEP_DAYS} 天前的旧备份"
 ```
 

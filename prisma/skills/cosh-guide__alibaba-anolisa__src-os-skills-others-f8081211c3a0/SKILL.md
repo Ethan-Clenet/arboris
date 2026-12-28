@@ -21,7 +21,9 @@ metadata:
 ### 功能特性
 - 审批模式 (Plan/Default/Auto-Edit/YOLO)
 - Headless 模式 (非交互式/脚本化)
-- MCP (Model Context Protocol) 外部工具集成
+- MCP (Model Context Protocol) 外部工具集成。先确认用户使用的是哪个版本。
+  cosh-ng 使用用户或系统级 TOML，旧版 Copilot Shell 使用 `settings.json`。
+  参见 [MCP 配置与检查](reference/features.md#mcp-model-context-protocol)。
 - Agent Skills (扩展能力)
 - Subagents (子代理/专业化AI助手)
 - Checkpointing (检查点/状态恢复)
@@ -45,3 +47,4 @@ metadata:
 2. 用简洁清晰的语言回答，提供具体的命令或配置示例
 3. 如果问题涉及多个类别，综合多个参考文档的信息
 4. 对于不确定的信息，建议用户使用 `/help` 命令或查看官方文档
+5. 维护参考文档时运行 `python scripts/validate-docs.py`，避免路径拼写错误

@@ -55,7 +55,7 @@ Before opening the PR, check:
 - **One logical change.** The same bug in several places is one logical change. If the diff includes unrelated cleanup or "while I was here" fixes, ask the user whether to split them into separate PRs. Mixed-scope PRs almost always trigger a "please split this" review comment.
 - **Substantive change?** If the change is more than a typo / doc fix / obvious bug fix, ask the user whether they opened a tracking issue first per `CONTRIBUTING.md`. If not, recommend they do — maintainers will respond within 5 business days, and a half-day issue conversation can prevent a one-week PR rewrite when the design direction differs from what they expect.
 - **Tests updated.** If the change has any behavioural delta and there are no test changes in the diff, push back on the user before opening the PR. "Why aren't there tests?" is the most common reason a PR gets bounced.
-- **No backward-compat shims.** Prisma 8 is RC; if the change renames or removes an API, the call sites should be updated, not aliased.
+- **A Generally Available (GA) API keeps working.** If the change renames or replaces one, the old form stays beside the new one, marked deprecated, until the next major version. Internal code and anything below GA is changed outright, with its call sites, and gets no alias.
 
 ### Step 3 — Run the right test suites
 
@@ -130,8 +130,8 @@ Fill in the [pull request template](../../.github/PULL_REQUEST_TEMPLATE.md) sect
   - **No change to behaviour**: refactoring, tests, docs, CI or internal code. Tick no other box with it.
   - **New feature**: something new; existing behaviour is unchanged.
   - **Bug fix**: the old behaviour was a mistake, against the reference documentation or the plain intent.
-  - **Change to undocumented detail**: detail the reference documentation does not describe, such as the SQL Prisma sends or an error message's wording.
-  - **Breaking change**: changes or removes behaviour the reference documentation describes. Allowed only before release 8.0, in a new major version, or to something below GA, so maintainers will usually ask for another approach.
+  - **Change to undocumented detail**: detail the reference documentation does not describe, such as the SQL Prisma sends. Also an improved error or warning: what it says, what it suggests next or how Prisma handles the failure, even where the reference documentation describes it. If the old one was a mistake, tick **Bug fix** instead.
+  - **Breaking change**: changes or removes behaviour the reference documentation describes, or breaks the structure of errors (their codes, fields, payload, JSON envelope or exit codes). Allowed only in a new major version, or to something below GA, so maintainers will usually ask for another approach.
   - **Rejects input that an earlier release accepted**: tick it as well as a kind whenever something that worked before now fails. For a contract, config or command, the kind is **Bug fix** when the input was accepted by mistake; otherwise, for a contribution, it is **Breaking change** instead, never a change to undocumented detail. This holds even when nothing documented the input, because the compatibility promise covers whatever an earlier release accepted there. Other input, such as query arguments, follows the usual rule: breaking only if the reference documentation described it as accepted. For example, refusing a config key that was silently ignored by mistake is a bug fix; refusing one the docs described is a breaking change. [Rejected input](../../docs/releases/README.md#rejected-input) has the full rule and more examples.
   - The template's other two kinds rarely apply to a contribution: a **Security fix** goes through private vulnerability reporting, not a public PR (Step 1), and **Dropped support** is a maintainer decision. If yours is one, tick it instead of **Breaking change**.
 

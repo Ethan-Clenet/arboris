@@ -1,18 +1,16 @@
 ---
 name: publish-npm-version
 description: >-
-  Cuts the next release of Prisma 8: bumps the root package.json
-  version (8.0.0-rc.N → rc.N+1 until release 8.0, which is 8.0.1; after
-  it, the next minor, 8.0.1 → 8.1.0), writes each published package's
-  version from its maturity level, and opens a PR titled
+  Cuts the next release of Prisma 8, which is always a new minor: bumps
+  the root package.json version (8.0.1 → 8.1.0), writes each published
+  package's version from its maturity level, and opens a PR titled
   "chore(release): bump to <next-version>". When the maintainer merges the
   PR, the `Publish to npm` workflow runs automatically and publishes every
   package at its planned version and npm tag, plus a matching GitHub
-  Release (a pre-release on the RC line). Also prepares the matching prisma/web
-  docs-site PR from the same release notes, to merge once the release is
-  published. Use when a maintainer asks to "cut the
-  next RC", "cut the next release", "bump to the next version", "open a
-  release PR", or "prepare a publish PR".
+  Release. Also prepares the matching prisma/web docs-site PR from the same
+  release notes, to merge once the release is published. Use when a
+  maintainer asks to "cut the next release", "bump to the next version",
+  "open a release PR", or "prepare a publish PR".
 metadata:
   origin: Prisma
 ---
@@ -28,14 +26,14 @@ Maintainers of Prisma 8 who have permission to push branches and open PRs in the
 Read [`docs/oss/releasing.md`](../../docs/oss/releasing.md) before running this skill. It covers:
 
 - The source-of-truth model (root `package.json` `version`).
-- Each published package at the version the release plan gives it from the root version and the package's level in `levels.ts`: `8.1.0` for a Generally Available (GA) package and `8.1.0-ea.0` for an Early Access one (until release 8.0, every package at the root version).
-- The v8 RC line (`8.0.0-rc.N`) and release 8.0, which is cut once, as `8.0.1`, by its own procedure.
+- Each published package at the version the release plan gives it from the root version and the package's level in `levels.ts`: `8.1.0` for a Generally Available (GA) package and `8.1.0-ea.0` for an Early Access one.
+- That a release is a new minor of Prisma 8, such as `8.1.0`.
 - The npm tags (`latest`, `next`, `ea` / `preview` / `rc`, `dev`, `beta`): a release is published under `next`, and a later run of the same workflow, with `promote-version` set, promotes it to `latest` once Composer and the `prisma` CLI that go with it are released.
 - How to change a package's level. A level below GA can be lowered only in a release pull request.
-- The full release procedure (this skill covers steps 1-2; merging the PR is the publish trigger, and promoting the release to `latest` is a separate, later step).
+- The full release procedure (this skill covers steps 1-3; merging the PR is the publish trigger, and promoting the release to `latest` is a separate, later step).
 - That there are no patch releases: a fix ships in the next release, which is cut early when the fix cannot wait.
 
-This SKILL.md covers steps 1-2 — opening the bump PR, assembling upgrade guides, and driving the release notes. Merging (step 3) stays the human gate. Read the canonical [upgrade instruction lifecycle](../../upgrade-instructions/README.md) for fragment storage, synthesis, archives, and coverage-check modes.
+This SKILL.md covers steps 1-3: opening the bump PR, saving samples, assembling upgrade guides, and driving the release notes. The dry run and the merge (step 4) are the maintainer's. Read the canonical [upgrade instruction lifecycle](../../upgrade-instructions/README.md) for fragment storage, synthesis, archives, and coverage-check modes.
 
 ## Pre-flight
 
@@ -50,7 +48,7 @@ If either precondition is unmet, stop and surface the issue. Do **not** try to a
 
 ## Procedure
 
-1. **Fetch and determine the target version.** Run `git fetch origin main`, then read the current root `version` from `origin/main`. The next version follows the release-bump rules in [`scripts/determine-version-utils.ts`](../../scripts/determine-version-utils.ts): an RC base advances its counter (`8.0.0-rc.1` → `8.0.0-rc.2`), a pre-8 stable base transitions onto the RC line (`0.17.0` → `8.0.0-rc.1`), a stable 8.x base advances the minor.
+1. **Fetch and determine the target version.** Run `git fetch origin main`, then read the current root `version` from `origin/main`. The next version is the next minor (`8.0.1` → `8.1.0`), which [`scripts/determine-version-utils.ts`](../../scripts/determine-version-utils.ts) works out.
 
    ```bash
    git fetch origin main
@@ -58,8 +56,6 @@ If either precondition is unmet, stop and surface the issue. Do **not** try to a
    NEXT=$(node -e "import('./scripts/determine-version-utils.ts').then(m => process.stdout.write(m.computeNextReleaseVersion(process.argv[1])))" "$CURRENT")
    echo "$CURRENT → $NEXT"
    ```
-
-   For release 8.0 itself, set `NEXT=8.0.1` by hand. The helper cannot leave the release candidates: from `8.0.0-rc.N` it returns the next release candidate. [The releasing page](../../docs/oss/releasing.md#procedure-release-80) has the whole procedure for that release.
 
    (`$NEXT` is only for naming the branch and PR — the authoritative bump in step 3 recomputes it inside the fresh `origin/main` worktree. The command above runs the helper from *your* checkout, which may be older than `origin/main`; step 3 therefore ends by verifying the two agree.)
 
@@ -72,7 +68,7 @@ If either precondition is unmet, stop and surface the issue. Do **not** try to a
 
    This is what makes the skill safe to invoke from any worktree: the bump happens against a fresh checkout of `origin/main`, not against the maintainer's current branch. The branch name encodes the target version so reviewers can tell at a glance what the PR ships.
 
-3. **Bump.** From the new worktree, run `pnpm bump-version`. (For release 8.0 itself, run `node scripts/set-version.ts 8.0.1` here instead, for the same reason as in step 1.) The script reads the root `package.json` `version` from `git show HEAD:package.json` (in this worktree, HEAD is `origin/main`), computes the next release version, and writes it to every workspace `package.json` via `scripts/set-version.ts`.
+3. **Bump.** From the new worktree, run `pnpm bump-version`. The script reads the root `package.json` `version` from `git show HEAD:package.json` (in this worktree, HEAD is `origin/main`), computes the next release version, and writes it to every workspace `package.json` via `scripts/set-version.ts`.
 
    Note: `bump-version` requires `node_modules` to resolve its dependencies (e.g. `pathe`). If the fresh worktree has no `node_modules`, run `pnpm install --frozen-lockfile --ignore-scripts` first.
 
@@ -90,12 +86,14 @@ If either precondition is unmet, stop and surface the issue. Do **not** try to a
 
 5. **Sanity-check the diff.** Confirm:
 
-   - Every modified file is a `package.json`, `pnpm-lock.yaml`, `skills/prisma-8/SKILL.md`, or one of the version-stamped `contract.json` / `contract.d.ts` artefacts named below. If step 3 changed a level, the files [Changing a package's level](../../docs/oss/releasing.md#changing-a-packages-level) lists are modified too, and nothing else.
+   - Every modified file is a `package.json`, `pnpm-lock.yaml`, `skills/prisma-8/SKILL.md`, or one of the version-stamped `contract.json` / `contract.d.ts` artefacts named below. If step 3 changed a level, the files [Changing a package's level](../../docs/oss/releasing.md#changing-a-packages-level) lists are modified too. If the release saves samples of what it stores, the new folder `test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release/<version>/` is there too. Nothing else is modified.
    - The `package.json` diffs are exactly `version` field changes plus internal `workspace:<old> → workspace:<new>` specifier bumps (no other fields).
-   - Each published package has the version `node scripts/print-release-plan.ts <version>` gives it. From release 8.0 these differ by level, so the published packages do not all have the root version.
+   - Each published package has the version `node scripts/print-release-plan.ts <version>` gives it. These differ by level, so the published packages do not all have the root version.
    - The `pnpm-lock.yaml` diff is exactly `specifier: workspace:<old> → workspace:<new>` lines (no resolution churn for external packages).
    - `skills/prisma-8/SKILL.md` changed only its `library_version` stamp (the bump script writes it).
    - The tracked `contract.json` / `contract.d.ts` artefacts that carry an extension pack's version stamp (today: `examples/supabase/src/` and the fixtures under `packages/3-extensions/supabase/test/fixtures/`) changed only that stamp. The bump script restamps them because the extension writes its own package version into every contract it emits; `fixtures:check` would otherwise diff them, and `check:upgrade-coverage` treats a stamp-only artefact change as part of the release sweep, so no upgrade-recipe entry is needed for it.
+
+   **Save samples if this release stores something new.** Save when this command prints anything: `git diff --stat v<last release> -- test/integration/scripts/stored-samples 'packages/3-targets/*1-target/migrations/*'`. It shows the sample projects, which every pull request that stores something new extends, and the migrations of Prisma's own tables. To save them, run `pnpm build` and then `node test/integration/scripts/save-stored-samples.ts`. The [samples' README](../../test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release/README.md) says what they are for.
 
 6. **Assemble and review upgrade guides before notes.** Resolve the previous **actual published stable/RC release ref** (`$PREV_TAG`) and the target version from step 3. Exclude dev/beta builds; an in-tree version that never shipped is not a release boundary. Use this same lower bound for the notes. Stable transition endpoints use `major.minor`; RC endpoints retain the full version.
 
@@ -103,7 +101,7 @@ If either precondition is unmet, stop and surface the issue. Do **not** try to a
 
    Produce both audience guides even when one or both are empty: use `changes: []` without no-op consumer prose. Review the guides and scripts against all source fragments and the release PR diff before drafting notes. Review owns omissions and synthesis correctness; there is no release-wide migration execution gate. Fragments are written one pull request at a time, so one can state a fact about the system that another fragment of the same release changes (for example, that the client is silent without `log`, or that a table keeps its name). Read each guide for such statements and correct them against the code on `main`. The same holds for a published script: when review changes what a script under `skills/` does, update the guide's description of it (what it reports, what it skips, when it exits 1) in the same change. A breaking change whose pull request recorded no fragment gets a guide entry too, recorded as a source as the lifecycle says. When a frozen script's tests compare it with the published surface, they read a snapshot such as `test/integration/test/upgrade-instructions/published-surface.<version>.json`, not the live `api.txt`, `api-breaks.json` and `package.json` files. Take that snapshot after the last merge of `main` into the release branch. If `main` is merged again later, check that `git diff <snapshot commit> HEAD -- 'packages/9-public/*/api.txt' 'packages/9-public/*/package.json' 'packages/9-public/*/api-breaks.json'` is empty, or take the snapshot again.
 
-7. **Commit the release preparation.** Include every file from step 5 (`package.json` files, `pnpm-lock.yaml`, `skills/prisma-8/SKILL.md`, the restamped contract artefacts, and the level change's files if step 3 made one), the reviewed guides/assets, the pending-to-archive moves, and any `UPGRADES_THAT_CHANGE_HASHES` entry from step 6:
+7. **Commit the release preparation.** Include every file from step 5 (`package.json` files, `pnpm-lock.yaml`, `skills/prisma-8/SKILL.md`, the restamped contract artefacts, the saved samples if step 5 added them, and the level change's files if step 3 made one), the reviewed guides/assets, the pending-to-archive moves, and any `UPGRADES_THAT_CHANGE_HASHES` entry from step 6:
 
    ```text
    chore(release): bump to <version>
@@ -131,7 +129,7 @@ If either precondition is unmet, stop and surface the issue. Do **not** try to a
     - List every judgment the `draft-release-notes` skill made about kinds: each merged PR or commit whose kind it chose because the description had no `## Kind of change` section, whose ticked kinds it changed, or whose **Rejects input that an earlier release accepted** box it added, each with what it decided and why. The skill keeps this list. Write "None" when there are none.
     - Include a `## Kind of change` section, copied from the [pull request template](../../.github/PULL_REQUEST_TEMPLATE.md), that ticks the kinds of what this PR's own diff changes. The changes the release ships are listed by kind in the notes, not here. Usually that is **No change to behaviour**. If step 3 changed a package's maturity level, which the notes must also list, tick the kind that fits that change instead, using the definitions in the template. The `Kind of change stated` check fails the PR without a ticked kind.
     - Include the table `node scripts/print-release-plan.ts <version>` prints: each package's level, version and npm tag.
-    - Note that **merging this PR ships the release**: the resulting push to `main` carries the bumped root `version`, the `Publish to npm` workflow detects the change and publishes each package at the version in that table, under `next` where the table says `latest`, and a matching GitHub Release `v<version>` (marked pre-release on the RC line) is created automatically.
+    - Note that **merging this PR ships the release**: the resulting push to `main` carries the bumped root `version`, the `Publish to npm` workflow detects the change and publishes each package at the version in that table, under `next` where the table says `latest`, and a matching GitHub Release `v<version>` is created automatically.
 
 11. **Update the docs site.** The public docs live in [prisma/web](https://github.com/prisma/web) (`apps/docs/content/docs/`), and every release changes what they should say. Prepare that PR now, from the same release notes, so it is ready when the release is published:
 
@@ -154,5 +152,5 @@ If the release branch/worktree already exists, inspect its Git status and diff b
 ## Out of scope
 
 - **Merging the PRs.** The skill stops at "PRs opened" so a human can confirm the release notes. Merging the release PR is what triggers the actual publish, but it remains a human gate by design; the docs PR follows once the release is promoted to `latest`.
-- **Patch releases.** There are none. A fix ships in the next release, which this skill cuts; on the RC line that is the next `rc.N`.
+- **Patch releases.** There are none. A fix ships in the next release, which this skill cuts.
 - **Beta tags.** The `beta` dist-tag is hand-cut via a manual `workflow_dispatch` of `Publish to npm`; this skill always advances to the next release version.

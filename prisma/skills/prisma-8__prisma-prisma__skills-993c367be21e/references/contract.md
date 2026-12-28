@@ -7,7 +7,7 @@ The data contract is the single source of truth for your data layer. You edit a 
 
 1. **You edit your data contract.**
 2. **The system plans the migrations for you.** (`references/migrations.md`)
-3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes never go in a `rawSql` step. (`references/migrations.md`)
+3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes go there, not in a `rawSql` step; the reference has the exception for SQLite and MySQL. (`references/migrations.md`)
 
 Behind step 1 the agent runs `prisma contract emit` after every contract edit (or installs the Vite plugin so the bundler runs it on save — see `references/build.md`). Emit reads the contract source through the provider the database package picks from `contract:` in `prisma.config.ts`: a `.prisma` path, alone or in an entry with a `path`, goes to the Prisma schema provider, and a `.ts` path to the TypeScript one, then writes two artefacts colocated with the source:
 
@@ -19,15 +19,15 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 ## When to Use
 
 - User wants to add, change, or remove a model / field / relation.
-- User wants to add an index, unique constraint, check constraint, enum, or value object (composite type).
+- User wants to add an index (including a descending column or a nulls placement), unique constraint, check constraint, enum, or value object (composite type).
 - User wants to add a namespace block (Postgres schema) or a cross-contract foreign key.
 - User wants to set `@@control` on a model or configure `defaultControlPolicy`.
-- User wants to use a custom type from an extension (`pgvector.Vector(length: 1536)`, `postgis.Geometry(...)`).
-- User needs a column of a database type no Prisma column type covers (`tsvector`, `ltree`, `circle`, a domain): a raw column, ``Raw(sql`...`)``.
+- User wants to use a custom type from an extension (`pgvector.Vector(1536)`, `postgis.Geometry(...)`).
+- User needs a column of a database type no Prisma column type covers (`tsvector`, `circle`, a domain): a raw column, ``Raw(sql`...`)``.
 - User wants to install or configure an extension via `extensions: [...]` in `prisma.config.ts`, including `@prisma/orm-extension-supabase`.
 - User is migrating between authoring sources (PSL ↔ TypeScript builder).
 - User received `CONFIG.CONTRACT_MISSING`, `CONTRACT.VALIDATION_FAILED`, or `CONFIG.MISSING_EXTENSION_PACKS` from `contract emit`.
-- User needs to write or change a schema's `capabilities` block or `requiredCapabilities`, or received `CONTRACT.ARGUMENT_INVALID`, `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`, `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` or `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, including a refusal of a database older than the oldest supported version ("This release of Prisma requires MySQL 8.4 or later").
+- User needs to write or change a schema's `capabilities` block or `requiredCapabilities`, or received `CONTRACT.ARGUMENT_INVALID`, `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` or `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, including a refusal of a database older than the oldest supported version ("This release of Prisma requires MySQL 8.4 or later").
 - User mentions: *schema, fields, models, attributes, prisma schema, PSL, contract.prisma, contract.ts, contract.json, contract.d.ts, contract emit, database package imports, `@prisma/orm-postgres/config`, `@prisma/orm-postgres/contract-builder`, extensions, pgvector, postgis, supabase, requiredCapabilities, capabilities, `mysql8_4`, `postgres18`, `sqlite3_38`, oldest supported database version, namespaces, cross-space FK, `@@control`, enums, check constraints, `@@check`, value objects, validations, callbacks, soft delete, paranoid, scopes*. (The last cluster routes to *What Prisma 8 doesn't do yet* below.)
 
 ## When Not to Use
@@ -45,10 +45,10 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 - **The `@prisma/orm-<target>` package is the only surface user-authored code imports from.** For a Postgres app: `@prisma/orm-postgres/config`, `@prisma/orm-postgres/contract-builder`, `@prisma/orm-postgres/control`, `@prisma/orm-postgres/runtime`, `@prisma/orm-postgres/static`. Mongo has the same layout (`@prisma/orm-mongo/config`, `@prisma/orm-mongo/contract-builder`, `@prisma/orm-mongo/runtime`, `@prisma/orm-mongo/static`). Each extension publishes its own entry points — `@prisma/orm-extension-pgvector/control`, `@prisma/orm-extension-postgis/control`. **Never import the platform packages (`@prisma/orm-framework`, `@prisma/orm-family-*`, `@prisma/orm-target-*`, `@prisma/orm-toolchain`) from user code,** except a config built by hand, which imports its contract source provider. The database package bakes the family / target / adapter / driver wiring in. See *Common Pitfalls* #4.
 - **Contract source.** A file the framework reads and lowers to the canonical Contract IR. Two flavours, both first-class:
   - **`contract.prisma` (PSL)** — schema-flavoured DSL. Canonical for typical apps and brownfield Prisma users. Wired by its path, `contract: './<path>/contract.prisma'`; the target config (`ormConfig`, below) sees the `.prisma` path and routes through the PSL provider. The schema lists the capabilities it requires in its `capabilities` block (see *Required capabilities* below).
-    - **Until 9.0 the list may instead be in the config's entry,** `contract: { path: './<path>/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] }`, which projects written before the block use. Never both: a schema with a block whose entry also lists `requiredCapabilities` is refused. With neither, MySQL, MariaDB and SQLite refuse the schema, and PostgreSQL uses a default with the warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` until the 8.0 release.
+    - **Until 9.0 the list may instead be in the config's entry,** `contract: { path: './<path>/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] }`, which projects written before the block use. Never both: a schema with a block whose entry also lists `requiredCapabilities` is refused. With neither, a SQL schema is refused, with the block to add. MongoDB has no capabilities, and its schema has no block.
     - **The first line of every `.prisma` file is `// use prisma-8`;** `orm init` and `contract infer` write it, and the language server only serves diagnostics, completion, and formatting on files that carry it (it still recognises the header earlier releases wrote and rewrites it on Format).
-  - **`contract.ts` (TypeScript builder)** — programmatic authoring with `defineContract({...}, ({ field, model, rel, type }) => ({...}))` from `@prisma/orm-postgres/contract-builder` (or `@prisma/orm-mongo/contract-builder`, `@prisma/orm-sqlite/contract-builder`, `@prisma/orm-mysql/contract-builder`, `@prisma/orm-mariadb/contract-builder`). Wired by `contract: './<path>/contract.ts'` — the database package detects the `.ts` extension and routes through the TS provider. `defineContract` takes `requiredCapabilities` as its first argument's field, with the lists whose names a Prisma schema's `capabilities` block includes (see *Required capabilities* below), such as `[...postgres18, ...postgresDriver]` imported from `@prisma/orm-postgres/contract-builder`, or `[...mysql8_4, ...mysqlDriver]` from `@prisma/orm-mysql/contract-builder`; MongoDB's takes none. Use when you need programmatic composition (per-tenant variants, generated fields) or constructs PSL doesn't yet express (e.g. registering a parameterised extension type — see pgvector's contract).
-  - **An existing Prisma schema, during adoption.** A project that still runs an earlier Prisma can point `contract:` at its current `schema.prisma` instead of writing a Prisma 8 contract: `contract: prisma6Schema('prisma/schema.prisma')` from `@prisma/orm-mongo/config` reads a Prisma 6 MongoDB schema and takes no capability list, since MongoDB has none. `contract: prisma7Schema('prisma/schema.prisma', { requiredCapabilities: [...postgres18, ...postgresDriver] })` from `@prisma/orm-postgres/config` reads a Prisma 7 Postgres schema, with the list in its options. Only these two databases have such a form; MySQL, MariaDB and SQLite have none. The earlier Prisma keeps owning the database; after each change there, run `contract emit` and `db sign`. A construct Prisma 8 cannot express fails `contract emit` with a `PSL.PRISMA6_MONGO_*` or `PSL.PRISMA7_*` diagnostic. See the database package READMEs for the details.
+  - **`contract.ts` (TypeScript builder)** — programmatic authoring with `defineContract({...}, ({ field, model, rel, type }) => ({...}))` from `@prisma/orm-postgres/contract-builder` (or `@prisma/orm-mongo/contract-builder`, `@prisma/orm-sqlite/contract-builder`, `@prisma/orm-mysql/contract-builder`, `@prisma/orm-mariadb/contract-builder`). Wired by `contract: './<path>/contract.ts'` — the database package detects the `.ts` extension and routes through the TS provider. `defineContract` takes `requiredCapabilities` as its first argument's field, with the lists whose names a Prisma schema's `capabilities` block includes (see *Required capabilities* below), such as `[...postgres18, ...postgresDriver]` imported from `@prisma/orm-postgres/contract-builder`, or `[...mysql8_4, ...mysqlDriver]` from `@prisma/orm-mysql/contract-builder`; MongoDB's takes none. Use when you need programmatic composition (per-tenant variants, generated fields).
+  - **An existing Prisma schema, during adoption.** A project that still runs an earlier Prisma can point `contract:` at its current `schema.prisma` instead of writing a Prisma 8 contract: `contract: prisma6Schema('prisma/schema.prisma')` from `@prisma/orm-mongo/config` reads a Prisma 6 MongoDB schema and takes no capability list, since MongoDB has none. `contract: prisma7Schema('prisma/schema.prisma', { requiredCapabilities: [...postgres18, ...postgresDriver] })` from `@prisma/orm-postgres/config` reads a Prisma 7 Postgres schema, with the list in its options. Only these two databases have such a form; MySQL, MariaDB and SQLite have none. The earlier Prisma keeps owning the database; after each change there, run `contract emit` and `db sign`. A construct Prisma 8 cannot express fails `contract emit` with a `PSL.PRISMA6_MONGO_*` or `PSL.PRISMA7_*` diagnostic. The public guides for [PostgreSQL](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql) and [MongoDB](https://www.prisma.io/docs/guides/upgrade-prisma-orm/mongodb) have the steps.
 - **Required capabilities.** Both kinds of SQL contract source list the capabilities they require in their own source: a Prisma schema in its `capabilities` block, a TypeScript contract in `defineContract`.
   - **The list holds every capability the contract requires.** A Prisma schema includes the lists the database package supplies by name, as `prisma orm init` writes it:
 
@@ -65,8 +65,8 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
   - **The block is written once, at the top level of one schema file.** Each member is a key, such as `db.returning`, alone on its line, or an inclusion such as `+postgres18`. A key the block gets twice is an error, so include one version list only. The [capabilities reference](https://github.com/prisma/orm/blob/main/docs/reference/capabilities.md) has the full rules.
   - **To leave one key out of a version's list,** write the keys out and delete it. `prisma contract print` prints the schema with the block written out key by key; copy that block over yours and delete the key. Or declare a `capabilities mixin` of your own with the keys you want and include it. In TypeScript, filter the list: `[...mysql8_4.filter((c) => c !== 'db.defaultInInsert'), ...mysqlDriver]`.
   - **Moving a project from the config's list to the block:** delete the `requiredCapabilities` line beside the contract path in `prisma.config.ts` (the entry becomes `contract: './src/prisma/contract.prisma'`), and add a block that includes the same lists, such as `+postgres18` and `+postgresDriver` for `[...postgres18, ...postgresDriver]`. Emit: the list, and so the profile hash, is unchanged, and no database needs signing again.
-  - **The list must not be empty, and nothing is added to it.** An empty block, or an empty list in `defineContract` or a config entry, is refused on every SQL database, PostgreSQL included; only a missing list on PostgreSQL falls back to a default, with a warning.
-  - **A source the config builds itself,** with `prismaContract(path, { … })` and the core `defineConfig`, reads its schema's block. To include `+postgres18` and the other supplied lists it needs them passed in: `prismaContract(path, { capabilityMixins, … })`, with `capabilityMixins` from `@prisma/orm-<database>/config`. Without them, `+postgres18` is a mixin it cannot find, and a block that writes out its keys still works. With no block and no `requiredCapabilities` option, its contract requires nothing: features that need a capability, such as `transaction()`, are refused.
+  - **The list must not be empty, and nothing is added to it.** An empty block, or an empty list in `defineContract` or a config entry, is refused on every SQL database, PostgreSQL included, and so is a missing list. Only a source the config builds itself may be given an explicit empty list (next point).
+  - **A source the config builds itself,** with `prismaContract(path, { … })` and the core `defineConfig`, reads its schema's block. To include `+postgres18` and the other supplied lists it needs them passed in: `prismaContract(path, { capabilityMixins, … })`, with `capabilityMixins` from `@prisma/orm-<database>/config`. Without them, `+postgres18` is a mixin it cannot find, and a block that writes out its keys still works. With no block and no `requiredCapabilities` option, it is refused with `CONTRACT.ARGUMENT_INVALID`. An app does not pass `requiredCapabilities: []` to get past that: the contract then requires nothing, so features that need a capability, such as `transaction()`, are unavailable.
   - **After changing the list:**
     1. Run `prisma contract emit` with the CLI, and commit what it writes, including the migration snapshot of the current contract if it rewrote one.
     2. The new code is deployed to each environment, usually by the user.
@@ -92,7 +92,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 
   The fields `ormConfig` accepts: `contract` (the path of a `.ts` or `.prisma` source; for a Prisma schema that keeps its list in the config, the entry `{ path, requiredCapabilities }`; or, during adoption, `prisma7Schema(...)` on PostgreSQL or `prisma6Schema(...)` on MongoDB), `output` (optional override for where `contract.json` lands), `db` (`{ connection?: string }`), `extensions` (array of control descriptors), `migrations` (`{ dir?: string }`), `formatter` (`{ indent?: number | 'tab'; newline?: 'LF' | 'CRLF' }`). Without `output`, the path for `contract.json` is derived from `contract` (e.g. `./src/prisma/contract.prisma` → `./src/prisma/contract.json`). Keep `import 'dotenv/config'` when the config reads `process.env`.
 - **Emit pipeline.** `prisma contract emit --config <path>?` reads `prisma.config.ts`, calls the provider the database package picked, validates the resulting Contract, then atomically writes `contract.json` + `contract.d.ts` colocated with the source.
-- **Extension namespaces.** Extensions contribute namespaced constructors (`pgvector.Vector(length: 1536)`, `postgis.Geometry(...)`) and type aliases. Install them by adding the descriptor to **two** places — both fields are named `extensions`, but the two surfaces consume two different descriptor types and shapes:
+- **Extension namespaces.** Extensions contribute namespaced constructors (`pgvector.Vector(1536)`, `postgis.Geometry(...)`) and type aliases. Install them by adding the descriptor to **two** places — both fields are named `extensions`, but the two surfaces consume two different descriptor types and shapes:
   - **In the config (database package and core):** `extensions: [pgvector]` — array of *control* descriptors imported from `@prisma/orm-extension-<name>/control`.
   - **In the TS builder's `defineContract` (only when authoring `contract.ts`):** `extensions: { pgvector }` — record of *pack* descriptors imported from `@prisma/orm-extension-<name>/pack`.
 - **Contract space.** Every package that emits a contract owns its own *contract space* — a `prisma.config.ts` at package root, a contract source, the colocated emitted artefacts, and a `migrations/` directory. **There are two intentional on-disk layouts**, picked by whether the contract space is the consuming application or a contract-space package (an extension, an internal aggregate-root package, etc.):
@@ -108,10 +108,9 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 | Code | Meaning | Next move |
 |---|---|---|
 | `CONFIG.CONTRACT_MISSING` | `contract` not set in `prisma.config.ts`. | Add `contract: './src/prisma/contract.prisma'` (app layout; `'./src/contract.prisma'` in the contract-space-package layout), or `contract: './src/prisma/contract.ts'`, to the `ormConfig({...})` section. The source lists its required capabilities: a schema in its `capabilities` block, a TypeScript contract in `defineContract`. |
-| `CONTRACT.ARGUMENT_INVALID` | The contract's `requiredCapabilities` is empty in `defineContract` or the config's entry, on any SQL database, or missing from `defineContract` on MySQL, MariaDB or SQLite. On those three also when a Prisma schema has no `capabilities` block and the config lists none. On any SQL database when a schema has a `capabilities` block and the config's entry also has `requiredCapabilities`. | For a missing or empty list, the message shows what to write: the line and its import, such as `requiredCapabilities: [...mysql8_4, ...mysqlDriver]` from `@prisma/orm-mysql/config`, or for a Prisma schema the `capabilities` block. For a list in both places, delete the `requiredCapabilities` line beside the contract path. Then emit. |
-| `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` | A warning on PostgreSQL: the contract lists no required capabilities, so the newest version's and the driver's lists are used until the 8.0 release. | Add what the warning shows, then emit: for a Prisma 8 schema, a `capabilities` block; for a `prisma7Schema` entry, the `requiredCapabilities` list in the config. It lists exactly what the default did, so the profile hash does not change and no database needs signing again. |
+| `CONTRACT.ARGUMENT_INVALID` | The contract's `requiredCapabilities` is empty in `defineContract` or the config's entry, or missing from `defineContract`, `prisma7Schema` or `prisma7Contract`. Also when a Prisma schema has no `capabilities` block and the config lists none, or when a schema has a `capabilities` block and the config's entry also has `requiredCapabilities`. | For a missing or empty list, the message shows what to write: the line and its import, such as `requiredCapabilities: [...mysql8_4, ...mysqlDriver]` from `@prisma/orm-mysql/config`, or for a Prisma schema the `capabilities` block. For a source the config builds itself, it names the places to write the list: import the lists from the `@prisma/orm-<database>/config` it names. For a list in both places, delete the `requiredCapabilities` line beside the contract path. Then emit. |
 | `PSL_DUPLICATE_DECLARATION` in a `capabilities` block | A key the block gets twice: written twice (`Duplicate capability "db.returning"`), written after an inclusion that provides it (`Duplicate capability "db.returning": mixin "postgres18" already provides it`), or included twice, such as `+postgres17` with `+postgres18` (`Mixin "postgres18" provides "db.checkConstraint", … which mixin "postgres17" already provides. Include only one of these lists`). | Delete the repeated key, or include only one version's list. |
-| `PSL_UNRESOLVED_REFERENCE` on an inclusion | `Cannot find mixin "postgres71"; the mixins this schema's source supplies are postgres15, postgres16, postgres17, postgres18 and postgresDriver`. A misspelt name, or a source that was given no supplied mixins (a config built with the core `defineConfig` and `prismaContract` without `capabilityMixins`). | Fix the name to one the message lists. With no list in the message, pass `capabilityMixins` from `@prisma/orm-<database>/config` to `prismaContract`, or write the keys out. |
+| `PSL_UNRESOLVED_REFERENCE` on an inclusion | `Cannot find mixin "postgres71"; the mixins this schema's source supplies are postgres15, postgres16, postgres17, postgres18 and postgresDriver`. A misspelt name, or a source that was given no supplied mixins (a config built with the core `defineConfig` and `prismaContract` without `capabilityMixins`). | Fix the name to one the message lists. With no list in the message, as `PSL_CAPABILITIES_UNKNOWN` beside it says, pass `capabilityMixins` from `@prisma/orm-<database>/config` to `prismaContract`, or write the keys out. |
 | `PSL_CAPABILITIES_UNKNOWN` | `The capabilities block has errors, so the capabilities this contract requires are not known.` Reported beside the block's own errors (a mixin that cannot be found, a key that is not two names joined by one dot, an empty block); the checks that need the list, such as whether `@@check` may be used, are skipped until they are fixed. | Fix the other errors reported in the block; this one then goes too. |
 | `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` / `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`: the database is too old | `db sign`, `db verify` or a migration command read a version older than the oldest supported one: "This release of Prisma requires MySQL 8.4 or later. This database runs MySQL 8.0.36." A MySQL-compatible server that reports an 8.0 version (Aurora MySQL 3, TiDB, a server behind ProxySQL answering itself) is refused the same way. | Upgrade the database, or make the server report its real, supported version. A server made to report 8.4 must have the feature of every key in `mysql8_4`, or the contract must filter out the keys it lacks. Otherwise stay on the release the project is on. No setting relaxes the check. |
 | The same codes: the database lacks keys | The database's version is supported, but older than the version that first provides a key the contract requires. | Upgrade the database to the version the message names, or, if the space is the application's, leave those keys out of the list with a filter, then emit and sign. An extension's space cannot be filtered: upgrade the database, or the extension to a release that does not require the key. |
@@ -133,7 +132,10 @@ If `contract:` is an entry, or a string ending in `.prisma`, the source is PSL: 
 
 ## Workflow — Edit a model / field / relation (PSL)
 
-The concept: PSL models lower to tables (or collections, on Mongo); fields lower to columns; `@relation(...)` declares the FK side. The other model gets a relation, and something to `include` from, only when it declares the back-reference itself with no `fields`/`references`: a list field (`posts Post[]`), or an optional singular field for a one-to-one (`profile Profile?`). A singular back-reference needs the FK fields to be unique (`@unique`, or `@@unique([...])` on the FK side); otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`.
+The concept: PSL models lower to tables (or collections, on Mongo); fields lower to columns; `@relation(...)` declares the FK side. The other model gets a relation to `include` only when it declares a back-reference, which has no `fields`/`references`: a list field (`posts Post[]`), or an optional singular field for a one-to-one (`profile Profile?`). A singular back-reference expects the FK to be unique:
+
+- **On a SQL database**, the FK fields need `@unique`, or `@@unique([...])` on the FK side; otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`.
+- **On MongoDB**, emit does not check it. Without a unique key several documents can match, and `include` returns any one of them. Put `@unique` on the FK field if it is required. Not if it is optional: MongoDB counts a missing or null key as a value, so a second document without one could not be stored. For an optional field, use an index that leaves such documents out, which names the field as it is stored: `@@unique([userId], filter: "{\"userId\": {\"$type\": \"objectId\"}}")` for an `ObjectId?` field.
 
 ```prisma
 model User {
@@ -168,28 +170,73 @@ Then run `pnpm prisma contract emit` (or rely on the Vite plugin — see `refere
 @@index([authorId], where: sql`(archived_at IS NULL)`, name: "posts_author_active")
 ```
 
-On the SQL targets, a field in the list may be `sort(field, Asc|Desc)`, `sort(field, Asc|Desc, nulls: First|Last)` or `sort(field, nulls: First|Last)`:
+- **`name:`** declares a wire-named index: its physical name is `<name>_<8-hex hash>`, a hash of the index's definition, and on PostgreSQL a rename is planned as `ALTER INDEX … RENAME`.
+- **Neither `name:` nor `map:`:** the index is wire-named too, under the prefix `<table>_<columns>_idx`.
+- **`map:`** adopts an exact physical name verbatim, for infer-captured objects. Combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint; with an expression that is a plain column and its operator class (a pgvector or trigram index such as `"embedding" vector_cosine_ops`), Postgres reads it back as a column without the operator class, so the schema check fails and the migration rolls back; use `name:` there.
+- **`expression:`** requires `name:` or `map:`.
+- **Spatial indexes (PostGIS):** `@@index([location], type: "gist", name: "cafe_location")` on a `postgis.Geometry` field serves `<field>_nearest`, ordering by `stDistance`, `stDwithin` and the predicates other than `stDisjoint`. For `stDwithinMeters`, index the column cast to `geography`: ``@@index(expression: sql`("location"::geography)`, type: "gist", name: "cafe_location_geography")``. See `node_modules/@prisma/orm-extension-postgis/README.md`.
+- **TypeScript:** the builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
+
+**Ordered index columns.** On the SQL targets, a field in an `@@index` list may be written with `sort` to give its direction (`Asc` or `Desc`), its nulls placement (`nulls: First` or `nulls: Last`), or both: `sort(field, Desc)`, `sort(field, Desc, nulls: Last)`, `sort(field, nulls: First)`. A field written plainly is ascending, so write `sort(...)` only for what differs. On PostgreSQL:
 
 ```prisma
 model Post {
-  id          Int      @id
+  id          Int       @id
   authorId    Int
-  author      User     @relation(fields: [authorId], references: [id])
+  author      User      @relation(fields: [authorId], references: [id])
   createdAt   DateTime
-  publishedAt DateTime
+  publishedAt DateTime?
 
   @@index([sort(authorId, Desc)])
   @@index([authorId, sort(createdAt, Desc)])
-  @@index([sort(publishedAt, Desc)], unique: true, name: "posts_published_latest")
+  @@index([sort(publishedAt, Desc, nulls: Last)])
 }
 ```
 
-- PostgreSQL creates an index with the direction and nulls placement you wrote, and `db verify` compares them with the database. MySQL, MariaDB and SQLite create an index with the direction you wrote, `DESC` or `ASC`, and `db verify` compares it with the database. They cannot order nulls in an index, so planning a migration for them refuses a `sort(...)` with `nulls:`.
-- The contract keeps what you wrote, so writing `sort(x, Asc)` where you had `x` changes a wire-named index's name. On PostgreSQL the migration renames the index; on MySQL, MariaDB and SQLite it creates an index under the new name and drops the old one.
-- `sort(...)` works only in `@@index`. `@@unique` and `@@id` take plain fields, so a unique ordered index is written `@@index(..., unique: true)`, as `posts_published_latest` above.
-- A plain, non-unique `@@index` on exactly a foreign key's columns, in the foreign key's order, replaces the index the foreign key would derive, whatever the direction or nulls placement of its columns. Above, `@@index([sort(authorId, Desc)])` backs the `author` relation, and the contract adds no second index on `authorId`. On MySQL, InnoDB still adds its own ascending index on `authorId` for the foreign key, named after the foreign key, and `db verify` does not report it. MariaDB uses the descending index for the foreign key and adds none.
+PostgreSQL places nulls last in an ascending column and first in a descending one, so `nulls:` is worth writing only for the other placement, as on `publishedAt` above.
 
-`name:` declares a wire-named index (physical name `<name>_<8-hex hash>`, renames plan as `ALTER INDEX … RENAME`); `map:` adopts an exact physical name verbatim (for infer-captured objects — combining it with a SQL body warns, because drift detection byte-compares the authored text against Postgres's reprint). An `expression:` requires `name:` or `map:`. The TS builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
+| Database | Direction | Nulls placement |
+| --- | --- | --- |
+| PostgreSQL | created as written, compared by `db verify` | created as written, compared by `db verify` |
+| MySQL, MariaDB, SQLite | created as written, compared by `db verify` | refused, see below |
+
+- **A nulls placement needs `db.indexNullsOrder`.** `+postgres15` to `+postgres18` include this capability; no MySQL, MariaDB or SQLite list does, because those databases cannot store a nulls placement in an index. Without it, `prisma contract emit` refuses, with `PSL_INDEX_NULLS_ORDER_UNSUPPORTED_TARGET`, each `sort(...)` that places nulls; the message names the model and field and the capability `db.indexNullsOrder`, and says to remove `nulls` and keep the direction, or, if your database provides it, to add the capability instead.
+  - On MySQL, MariaDB and SQLite, remove `nulls:`: keep the direction, or write the plain field if no direction is left.
+  - On MySQL, MariaDB and SQLite, do not add the capability to the `capabilities` block by hand: signing refuses a capability the database does not provide, and planning a migration refuses the index with `CONTRACT.INDEX_INVALID`.
+- **A field written with `sort(...)`, `Asc` included, needs an index type that keeps values sorted.** An index without `type:` does. With `type:`, on PostgreSQL only `btree` does: `@@index([sort(title, Desc)], type: "gin")` is refused at `prisma contract emit` with `CONTRACT.INDEX_INVALID`, while `@@index([tags], type: "gin")` on a `String[]` field is accepted. A GIN index on a plain text column needs an operator class, unless the contract declares `extension btree_gin {}`, which gives text, numbers and timestamps a default one for equality and range filters; for a fast `ilike`, use the pg_trgm trigram index in "PostgreSQL contrib modules" below. MySQL, MariaDB and SQLite register no index types, so `type:` is refused there whatever the fields.
+- **A primary key or unique constraint has no direction.** `sort(...)` in `@@unique([...])` or `@@id([...])`, and `sort:` on `@unique` or `@id`, are refused with `PSL_CONSTRAINT_SORT_UNSUPPORTED`. For a unique index with a direction, write `@@index([sort(email, Desc)], unique: true)`; the message gives this with the attribute's own fields. For a primary key, keep `@@id` or `@id` without `sort`, and add that unique `@@index` if the direction matters.
+- **The contract keeps what you wrote.** A wire-named index's name ends in a hash of its definition, so a change the database does not see still renames the index: replacing `x` with `sort(x, Asc)`, or `sort(x, Desc)` with `sort(x, Desc, nulls: First)` on PostgreSQL. On PostgreSQL the migration renames the index; on MySQL, MariaDB and SQLite it creates an index under the new name and drops the old one. Write the plain field for an ascending column with the default nulls placement.
+- **An index can stand in for a foreign key's own index.** Unless its relation says otherwise with `index:`, Prisma creates an index for each foreign key on its columns. An `@@index` without `unique:`, `where:` or `type:` that lists exactly those columns in the same sequence takes its place, whatever the direction or nulls placement of its columns; so does a primary key, a unique constraint, or a unique index without `where:` on those columns. Above, `@@index([sort(authorId, Desc)])` backs the `author` relation, and the contract adds no second index on `authorId`. Do not add one.
+- **MySQL and MariaDB with a descending foreign key index.** On MySQL, InnoDB still adds its own ascending index on `authorId` for the foreign key, named after the foreign key, and `db verify` does not report it. MariaDB uses the descending index for the foreign key and adds none. Leave the InnoDB index as it is: migrations do not create it, and a migration that drops the foreign key drops it too.
+
+**Ordered index columns in a TypeScript contract.** Write an ordered column with `sort(col, { direction, nulls })`, imported from the database package's `contract-builder` entry, with `direction` `'asc'` or `'desc'` and `nulls` `'first'` or `'last'`, at least one of the two. Use it in `constraints.index`, which the callback form of a model's `.sql(...)` provides together with `cols`: `.sql(({ cols, constraints }) => ({ ... }))`. A unique index with a direction is `constraints.index([sort(cols.email, { direction: 'desc' })], { unique: true })`.
+
+```typescript
+import { defineContract, postgres18, postgresDriver, sort } from '@prisma/orm-postgres/contract-builder';
+
+export const contract = defineContract(
+  { requiredCapabilities: [...postgres18, ...postgresDriver] },
+  ({ field, model, type }) => ({
+    models: {
+      Post: model('Post', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          authorId: field.column(type.Int()),
+          createdAt: field.column(type.DateTime()),
+          publishedAt: field.column(type.DateTime()).optional(),
+        },
+      }).sql(({ cols, constraints }) => ({
+        indexes: [
+          constraints.index([cols.authorId, sort(cols.createdAt, { direction: 'desc' })]),
+          constraints.index([sort(cols.publishedAt, { direction: 'desc', nulls: 'last' })]),
+        ],
+      })),
+    },
+  }),
+);
+```
+
+It builds the same contract as the same indexes written in PSL, and the same rules apply, as errors thrown when `defineContract` runs, which `prisma contract emit` reports: `CONTRACT.INDEX_INVALID` for `nulls` when `requiredCapabilities` lacks `db.indexNullsOrder`, and for a sorted column on an index type that does not keep values sorted. `constraints.id`, `constraints.unique` and `constraints.foreignKey` take plain columns only: a sorted column is a type error there.
 
 **Full-text search indexes (PostgreSQL).** Do not hand-write the `to_tsvector` expression — Postgres only uses the index when the query carries the same search document: the same columns, configuration and weights. Declare `@@fullTextIndex`, and the index and the queries `fullTextMatches` / `fullTextRank` / `fullTextHeadline` build are rendered from the same definition (see `references/queries-postgres.md`):
 
@@ -256,7 +303,7 @@ For Mongo, swap every `@prisma/orm-postgres/*` import for `@prisma/orm-mongo/*`.
 
 Mongo scalar types, as PSL name / TS builder / application type: `String` / `field.scalar(type.String())` / `string`; `Int` / `field.scalar(type.Int())` / `number` (a BSON int); `BigInt` / `field.scalar(type.BigInt())` / `bigint` (a BSON long); `BigInt(as: number)` / `field.scalar(type.BigInt({ as: 'number' }))` / `number` in the safe-integer range (a BSON long); `Float` / `field.scalar(type.Float())` / `number`; `Decimal` / `field.scalar(type.Decimal())` / `BigNumber` from `bignumber.js` (a BSON decimal); `Decimal(as: string)` / `field.scalar(type.Decimal({ as: 'string' }))` / decimal text as a `string`; `Boolean` / `field.scalar(type.Boolean())` / `boolean`; `DateTime` / `field.scalar(type.DateTime())` / `Date` (an instant, a BSON date); `Date` / `field.scalar(type.Date())` / `string` such as `"2024-02-29"` (a calendar date, a BSON date at midnight UTC); `Time` / `field.scalar(type.Time())` / `string` such as `"09:30:00.000"`; `Duration` / `field.scalar(type.Duration())` / an ISO 8601 duration `string`; `ObjectId` / `field.scalar(type.ObjectId())` / `string`; `Bytes` / `field.scalar(type.Bytes())` / `Uint8Array`; `Json` / `field.scalar(type.Json())` / `JsonValue`; `Bson` / `field.scalar(type.Bson())` / `BsonValue`. `Int`, `BigInt`, `Float`, `Decimal`, `Boolean`, `Bytes`, `String` and `Json` are convenience types: the contract stores the explicit type each chooses, named after the BSON type (`Int32`, `Int64BigInt`, `Int64Number`, `Double`, `Decimal128BigNumber`, `Decimal128`, `Bool`, `Binary`, `BsonString`, `PlainJson`), and writing that type directly is the same. `Json` holds a JSON value only, validated as the JSON-representable BSON types (`storage: bson`, its one storage, is not the `Bson` type); `Bson` holds any BSON value, unconstrained by the validator. `DateTime`, `Date` and `Time` take `as: temporal` for `Temporal.Instant`, `Temporal.PlainDate` and `Temporal.PlainTime`, and `DateTime` takes `as: string` for the instant's ISO text. Before Prisma 8's convenience types, MongoDB's `Date` was the instant; write `DateTime` for an instant. The full table, with codec ids and storage types, is [Scalar types](https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md).
 
-Mongo timestamps the ORM fills: in PSL, write `createdAt DateTime @onCreate(now())` (set on create) or `updatedAt DateTime @onCreate(now()) @onUpdate(now())` (set on create and on every update with a non-empty payload), or type the field `temporal.CreatedAt` or `temporal.UpdatedAt`; in TS, use `field.scalar(type.DateTime()).onCreate(gen.now())` or `field.scalar(type.DateTime()).onCreate(gen.now()).onUpdate(gen.now())`. They store a BSON date read back as `Date`, one value per ORM operation, and an explicit value in the write wins. The fields are optional on create. A field with a generated value cannot be optional (`?`), a list, `@id`, or a field of a composite type.
+Mongo timestamps the ORM fills: in PSL, write `createdAt DateTime @onCreate(now())` (set on create) or `updatedAt DateTime @onCreate(now()) @onUpdate(now())` (set on create and on every update with a non-empty payload), or type the field `temporal.CreatedAt` or `temporal.UpdatedAt`; in TS, use `field.scalar(type.DateTime()).onCreate(gen.now())` or `field.scalar(type.DateTime()).onCreate(gen.now()).onUpdate(gen.now())`. They store a BSON date read back as `Date`, one value per ORM operation, and an explicit value in the write wins. The fields are optional on create. A field with a generated value may be optional (`?`). It cannot be a list, a field of a composite type, or a variant's own field; put it on the base model instead. An `@id` can take `@onCreate(now())` but not `@onUpdate(...)` or `temporal.UpdatedAt`: MongoDB refuses to change an `_id`.
 
 ## Workflow — Add an extension-typed scalar (pgvector)
 
@@ -294,7 +341,7 @@ extension vector {}
 model Document {
   id        Int                          @id @default(autoincrement())
   content   String
-  embedding pgvector.Vector(length: 1536)
+  embedding pgvector.Vector(1536)
 }
 ```
 
@@ -308,17 +355,58 @@ Where the extension goes is the declaration's namespace:
 | `namespace extensions { extension vector {} }` | schema `extensions`, created first |
 | `namespace unbound { extension vector {} }` | no schema named: the first schema on the connection's search path; verification accepts any schema on the search path except Prisma's own `prisma` |
 
-Columns name the type with no schema (`vector(1536)`). A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is. Otherwise a migration that creates a column of its type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. Do not change the user's search path or roles to make it fit.
+Columns name the type with no schema (`vector(1536)`). A named schema such as `extensions` works when it is already on the search path of the connections that run migrations and queries, as Supabase's `extensions` is for its `postgres` role. Otherwise a migration that creates a column of its type fails with `type "vector" does not exist`; declare the extension at the top level (`public`) instead. Do not change the user's search path or roles to make it fit, with two exceptions, each only with the user's approval. On Supabase, a custom login role needs `public, extensions` and access to `extensions` (see `references/supabase.md` § *Workflow — A custom `prisma` role*). Elsewhere, a role named `prisma` can take Prisma's own schema off its path with `ALTER ROLE prisma SET search_path = public`. That replaces the whole path, so list every other schema it needs too (`SHOW search_path`, run as that role, gives the current one).
 
 With `namespace unbound`, if the database role is named `prisma`, the first schema on the search path is Prisma's own schema `prisma`: PostgreSQL creates the extension there, Prisma refuses it, and the command rolls back. Such a project names a schema.
+
+Register the runtime extension in the client too, `postgres({ contract, url, extensions: [pgvector] })` with `pgvector` from `@prisma/orm-extension-pgvector/runtime`; without it the client has no vector operations and no `using.<field>_nearest`.
+
+A vector index (`hnsw` or `ivfflat`) names an operator class, which an index column cannot carry, so it is an expression index of the quoted database column and the operator class:
+
+```prisma
+@@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "document_embedding_cosine")
+```
+
+Never write `@@index([embedding], type: "hnsw")`: it passes the build and the migration fails. The operator class picks the distance the index serves: `vector_cosine_ops`, `vector_l2_ops`, `vector_ip_ops`, `vector_l1_ops` (`hnsw` only). Use `name:`, not `map:`. Read the `Indexes` section of `node_modules/@prisma/orm-extension-pgvector/README.md` for options, half precision and adopting an existing index, and its `Prisma 7 projects` section for an `Unsupported("vector(...)")` column.
 
 If you reference `pgvector.*` without registering the descriptor in the config, emit fails with `CONFIG.MISSING_EXTENSION_PACKS` and `meta.missingExtensionPacks: ['pgvector']`. The envelope's `fix` text says *"Add the missing extension descriptors to `extensions` in prisma.config.ts"* — that field name matches `ormConfig`.
 
 For canonical worked examples covering single and multi-extension setups, read `examples/prisma-8-demo/prisma.config.ts`, `examples/multi-extension-monorepo/app/prisma.config.ts` and `examples/prisma-8-postgis-demo/prisma.config.ts`.
 
+## Workflow — PostgreSQL contrib modules (`@prisma/orm-postgres-contrib`)
+
+The trusted contrib modules that ship with PostgreSQL share one package, `@prisma/orm-postgres-contrib`, with one group of entrypoints per module that adds types or functions: `/<module>/control` for the config, `/<module>/runtime` for the client's `extensions`, `/<module>/pack` for the TS builder. As with pgvector, the application declares the PostgreSQL extension (`extension citext {}`, `extension pg_trgm {}`, `extension unaccent {}`, `extension fuzzystrmatch {}`, `extension ltree {}`, `extension pgcrypto {}`, `extension hstore {}`, `extension cube {}`); on Azure, the extension must be allow-listed in `azure.extensions` first. Each module with a pack has a `Using <module>` section in `node_modules/@prisma/orm-postgres-contrib/README.md`.
+
+| Module | What it adds |
+| --- | --- |
+| `citext` | the `citext.Citext` type: text compared without regard to case. See `Using citext` |
+| `pg_trgm` | no type; on every text field, `trgmSimilarity`, `trgmWordSimilarity`, `trgmStrictWordSimilarity`, the predicates `trgmSimilar`, `trgmWordSimilar`, `trgmStrictWordSimilar`, and the distances `trgmDistance`, `trgmWordDistance`, `trgmStrictWordDistance`; GIN and GiST trigram indexes, which also serve `ilike`. See `Using pg_trgm` |
+| `unaccent` | no type; `unaccent` on every text field, used as `fns.ilike(fns.unaccent(p.name), fns.unaccent(pattern))`. PostgreSQL cannot index `unaccent(...)`. `Using unaccent` shows an immutable wrapper `immutable_unaccent`, created by a `rawSql` step in a migration, and a trigram index on it; a query uses that index only when it calls the wrapper (``fns.raw`immutable_unaccent(${p.name})` ``), never with `fns.unaccent` |
+| `fuzzystrmatch` | no type; on every text field, `fuzzyLevenshtein`, `fuzzyLevenshteinLessEqual`, `fuzzyDifference`, and the codes `fuzzySoundex`, `fuzzyMetaphone`, `fuzzyDmetaphone`, `fuzzyDmetaphoneAlt`. See `Using fuzzystrmatch` |
+| `ltree` | the `ltree.Ltree` type (`ltree()` from `/ltree/column-types` in TS), a tree path such as `Top.Science` read as a `string`; make the field `@unique`; on ltree fields, `isAncestorOf`, `isDescendantOf`, `matchesLquery`, `matchesLtxtquery`, `nlevel`, `subpath`, `subltree`, `lca`; a GiST index, `@@index([path], type: "gist")`. A Prisma 7 `Unsupported("ltree")` field is absent from the model while `contract:` is `prisma7Schema(...)`; to query it, the user moves the contract to Prisma 8's own schema, where the field is `ltree.Ltree`. See `Using ltree`, which has the steps, and recipes for children, breadcrumbs and moving a branch |
+| `pgcrypto` | no type; `pgcryptoCrypt` with `pgcryptoGenSalt` for password hashes, `pgcryptoDigest`, `pgcryptoHmac`, `pgcryptoPgpSymEncrypt`, `pgcryptoPgpSymDecrypt`, `pgcryptoGenRandomBytes`. Only `update` takes them as written values; `create`, `insert` and `upsert` do not, and forcing it past the types stores garbage. See `Using pgcrypto`, which shows how to create a row with a hash and how to check a password |
+| `hstore` | the `hstore.Hstore` type (`hstore()` from `/hstore/column-types` in TS), a flat set of keys and text values read as a `Record<string, string \| null>`; on hstore fields, `hstoreGet` (always `string \| null`, because the key may be missing), `hstoreHasKey`, `hstoreHasAllKeys`, `hstoreHasAnyKeys`, `hstoreContains`, `hstoreContainedIn`, `hstoreKeys`, `hstoreValues`, `hstoreToJsonb`; GIN and GiST indexes. For new nested or typed data use `Jsonb`. See `Using hstore` |
+| `cube` | the `cube.Cube` type (`cube()` from `/cube/column-types` in TS), a point or box in a few dimensions: a point reads as `number[]`, a box as `{ from, to }`; on cube fields, `cubeDistance`, `cubeContains`, `cubeContainedIn`, `cubeOverlaps`, `cubeDim`, `cubeLlCoord`, `cubeUrCoord`; a GiST index, `@@index([position], type: "gist", name: "place_position")`. For places on a map use PostGIS; for embeddings use pgvector. A Prisma 7 `Unsupported("cube")` field is absent from the model while `contract:` is `prisma7Schema(...)`; to query it, the user moves the contract to Prisma 8's own schema, where the field is `cube.Cube`. See `Using cube`, which has the steps |
+| `btree_gin`, `btree_gist` | no pack and nothing to import; declare the extension (`extension btree_gin {}`) and list an ordinary column and one that needs GIN or GiST in one index, `@@index([tenantId, tags], type: "gin")`. See `btree_gin and btree_gist` |
+
+A trigram index names an operator class, which an index column cannot carry, so it is an expression index whose expression is the quoted database column and the operator class:
+
+```prisma
+extension pg_trgm {}
+
+model Post {
+  id    Int    @id
+  title String
+
+  @@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
+}
+```
+
+Use `name:`, not `map:`; the name gains a hash suffix. `gin_trgm_ops` serves the predicates and `ilike`; only a GiST index with `gist_trgm_ops` serves ordering by a distance. Without `extension pg_trgm {}`, the migration fails at the index with `operator class "gin_trgm_ops" does not exist`, and a query fails with `operator does not exist: text % unknown`. `contract infer` writes an existing trigram index without its operator class (`@@index([title], map: "post_title_idx", type: "gin")`); replace it with the expression form. If the inferred name ends in an 8-character hash, Prisma created the index: give `name:` the name without the hash and nothing is rebuilt. Otherwise `db update` drops the old index and creates the new one once, while `db init` leaves the old one in place. Read the `Using pg_trgm` section of `node_modules/@prisma/orm-postgres-contrib/README.md` for the details, including the similarity thresholds.
+
 ## Workflow — Raw columns (a type no column type covers)
 
-The concept: ``Raw(sql`<type>`)`` declares a column whose type Prisma does not model, such as `tsvector`, `ltree`, `circle` or a domain of the user's own. Migrations write the text as given, and `db verify` compares it with the type the database reports, exactly. Values are typed `unknown`, read the same flat and through includes, and write back as read. On Postgres the ORM reads each value as the text the database prints for it. On SQLite a value keeps the shape of its storage class: a number, a string, a `Uint8Array` for a BLOB, or null. The ORM offers no filters or ordering on raw values. Raw columns exist on Postgres and SQLite.
+The concept: ``Raw(sql`<type>`)`` declares a column whose type Prisma does not model, such as `tsvector`, `circle` or a domain of the user's own (for `ltree` and `cube`, use `ltree.Ltree` and `cube.Cube` from the contrib modules above). Migrations write the text as given, and `db verify` compares it with the type the database reports, exactly. Values are typed `unknown`, read the same flat and through includes, and write back as read. On Postgres the ORM reads each value as the text the database prints for it. On SQLite a value keeps the shape of its storage class: a number, a string, a `Uint8Array` for a BLOB, or null. The ORM offers no filters or ordering on raw values. Raw columns exist on Postgres and SQLite.
 
 ```prisma
 model Category {
@@ -369,15 +457,63 @@ model Feature {
 }
 ```
 
-An STI variant's relations put their foreign keys on the base table. Its `@@unique`, `@unique` and `@@index` without `where:` are refused, because on the shared table they would also cover the other variants' rows; scope the index to the variant instead, as in ``@@index([severity], unique: true, where: sql`type = 'bug'`)``. Without `where:`, only a plain `@@index` that backs one of the variant's own relations is accepted: the index its foreign key creates anyway, or the one its `index:` argument names. A unique is always refused, so a one-to-one relation from a single-table variant is not supported yet. A variant `@@index` with `where:` becomes a partial index on the base table; before, it was dropped from the contract. A variant relation is refused when another model of the table maps one of its columns without the same relation, or when its column has a `@default`, which every row of the table gets: give the variant's field its own column with `@map`, or remove the default. `@@check` on an STI variant is refused; declare it on the base.
+On SQL, only a Prisma schema can declare polymorphism. The SQL TypeScript builder's `model()` refuses `discriminator`, `variants` and `base` with `CONTRACT.VALIDATION_FAILED`.
 
-A variant's base can be in another namespace: write `@@base(ns.Model, "value")`. Such a variant must set `@@map(...)`, because a variant that shares its base's table has to be in the base's namespace.
+A variant lists only its own fields. It inherits the base's fields and relations, so don't repeat them. A field restated exactly as the base declares it is accepted and adds nothing.
+
+**A required field of an STI variant is enforced in that variant's rows.** `Bug.severity String` is stored in a nullable column, because rows of other variants leave it empty. On PostgreSQL, the contract adds a check to the base table, when Prisma manages that table (see *Workflow — `@@control`*; it does by default):
+
+```sql
+"type" NOT IN ('bug') OR "severity" IS NOT NULL
+```
+
+- The check is derived: don't write it as an `@@check`. An authored check may not take its name, `<table>_<column>_required` (`CONTRACT.CHECK_NAME_RESERVED`).
+- Adding the check to a database where bug rows hold NULL stops the migration, which names `Bug.severity`. See *A required field of a variant that shares its base model's table* in `references/migrations.md`.
+- SQLite, MySQL and MariaDB get no check. There only the ORM client requires the value.
+
+A relation of a variant is declared as on any model. With `assigneeId Int?` and `assignee Person? @relation(fields: [assigneeId], references: [id])` on `Feature`, `Person` can declare `features Feature[]`.
+
+**`contract emit` refuses these shapes:**
+
+| Shape | Code | Do instead |
+| --- | --- | --- |
+| A variant field or relation with the name of a base field or relation, declared differently | `PSL_VARIANT_FIELD_DIFFERS_FROM_BASE` | Remove it, or give it another name. |
+| An STI variant field `@map`ped to the column of a base field; an MTI variant field of another name stored in the column of the base's key, such as `key Int @map("id")` | `PSL_DUPLICATE_STORED_NAME` | Give the field its own column, or use the base's field. |
+| Two STI variants that give one column different types | `PSL_VARIANT_COLUMN_TYPE_CONFLICT` | Give one field its own column with `@map`. Two variants may share a column of one type, required or optional. |
+| `@default(autoincrement())` on a field of an STI variant | `PSL_VARIANT_SHARED_AUTOINCREMENT` | Declare the field on the base, or give the variant a table with `@@map`. |
+| `@@map` on a variant whose base has no `@id` or `@@id` | `PSL_VARIANT_TABLE_NEEDS_BASE_KEY` | Give the base a primary key. |
+| A field an MTI variant restates exactly, used in the variant's `@id`, `@unique`, `@@unique`, `@@index` or relation, such as a repeated `title String` with `@@index([title])`. A constraint or index may use the base's key; a relation may not. An STI variant is refused only for a relation the base declares too | `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD` | Declare the constraint, index or relation on the base. |
+| Another model's relation that references a field the variant restates, such as `bug Bug @relation(fields: [bugId], references: [id])` when `Bug` repeats `id` | `PSL_VARIANT_CONSTRAINT_ON_INHERITED_FIELD` | Point the relation at the base, here `Task`. |
+| `@unique`, `@@unique`, or `@@index` without `where:`, on an STI variant, except the index of one of its own relations | `PSL_UNSCOPED_INDEX_ON_STI_VARIANT` | Write an `@@index` with a condition, as below. |
+| A relation of an STI variant on a column that the base or another variant maps without the same relation, or that has a `@default` | `PSL_FOREIGN_KEY_CONFLICT_ON_STI_VARIANT` | Give the field its own column with `@map`, or remove the default. |
+| `@@check` on an STI variant | `PSL_CHECK_ON_STI_VARIANT` | Declare it on the base. |
+| `@@base(ns.Model, "value")` without `@@map`, when the base is in another namespace | `PSL_BASE_IN_OTHER_NAMESPACE_WITHOUT_MAP` | Add `@@map`: a variant can only share a table in its own namespace. |
+
+**Index an STI variant with a condition you write.** The index is on the shared table, so limit it to the variant's rows:
+
+```prisma
+model Bug {
+  severity    String
+  externalRef String?
+
+  @@base(Task, "bug")
+  @@index([externalRef], unique: true, where: sql`type = 'bug'`)
+}
+```
+
+- Prisma does not read the condition. When you change the variant's value in `@@base`, change the condition too, or it keeps naming the old value. Planning the change with `--convert Bug`, which rewrites the stored values, does not rewrite the condition.
+- Without `where:`, only a plain `@@index` that backs one of the variant's own relations is accepted: the index its foreign key creates anyway, or the one its `index:` argument names. A one-to-one relation from an STI variant needs a unique constraint on its key, and a unique index with a condition does not replace one, so it is not supported yet.
+- Prisma does not support indexes with a condition on MySQL and MariaDB. Declare the field and its index on the base if it can hold for every variant. Giving the variant its own table also works, but on these databases the ORM client cannot create rows of such a variant (`ORM.CAPABILITY_MISSING`), so the application has to insert both rows with the SQL query builder.
+
+**Not supported yet on an STI variant:** a required relation (`contact Contact` with `contactId String`) is refused with `CONTRACT.VALIDATION_FAILED`, which says that a local FK column is nullable. Make the relation and its key optional, or give the variant its own table. A relation of another model whose foreign key references an STI variant is not supported either: reference the base model.
+
+**Changing where a variant is stored.** Adding or removing `@@map` on a variant that has rows needs a hand-written migration. See *A variant that gains or loses a table of its own* in `references/migrations.md`.
 
 Verify the polymorphism syntax against the interpreter tests if in doubt: `packages/2-sql-family/2-authoring/contract-psl/test/interpreter.polymorphism.test.ts`.
 
-Mongo PSL takes the same `@@discriminator(field)` / `@@base(Base, "value")` attributes (the Mongo interpreter implements both; `examples/mongo-demo/src/contract.prisma` declares `Post` with `@@discriminator(kind)` and `Article` / `Tutorial` variants via `@@base(Post, "article")`). Variants share the base's collection — there is no `@@map` on a Mongo variant, since there is no second table to join. The TS builder's `discriminator` option on the model is the programmatic equivalent.
+Mongo PSL takes the same `@@discriminator(field)` / `@@base(Base, "value")` attributes (the Mongo interpreter implements both; `examples/mongo-demo/src/contract.prisma` declares `Post` with `@@discriminator(kind)` and `Article` / `Tutorial` variants via `@@base(Post, "article")`). Variants share the base's collection — there is no `@@map` on a Mongo variant, since there is no second table to join. Declare the `@id` on the base and leave it out of the variants. The Mongo TS builder's `discriminator` option on the model is the programmatic equivalent. An index on a Mongo variant is limited to the variant's documents without a condition from you.
 
-Querying the variants is a runtime concern — see `references/queries.md`.
+To read and write variants, see *Workflow — Polymorphic models* in `references/queries-postgres.md`, or *Polymorphic roots* in `references/queries-mongo.md`.
 
 ## Workflow — Value objects (composite types)
 
@@ -552,7 +688,7 @@ A contract-level default can be set via `defaultControlPolicy` on `prismaContrac
 
 ## Workflow — `@prisma/orm-extension-supabase`
 
-The concept: the Supabase extension provides the `supabase` contract space (the `auth` / `storage` schemas as `external` tables, plus the platform roles) and its own role-first runtime factory. Its descriptor is the `pack` export, and it goes into the same `extensions` array as any other extension. See `examples/supabase` for the full working pattern.
+The concept: the Supabase extension provides the `supabase` contract space (the `auth` / `storage` tables, whose schema Prisma never changes, plus the platform roles) and its own role-first runtime factory. Its descriptor is the `pack` export, and it goes into the same `extensions` array as any other extension. See `examples/supabase` for the full working pattern.
 
 `prisma.config.ts` (mirrors `examples/supabase/prisma.config.ts`):
 

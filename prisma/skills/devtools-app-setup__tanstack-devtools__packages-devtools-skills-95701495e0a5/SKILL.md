@@ -1,15 +1,10 @@
 ---
-metadata:
-  origin: TanStack
 name: devtools-app-setup
 description: >
   Install TanStack Devtools, pick framework adapter (React/Vue/Solid/Preact),
   register plugins via plugins prop, configure shell (position, hotkeys, theme,
   hideUntilHover, requireUrlFlag, eventBusConfig). TanStackDevtools component,
   defaultOpen, localStorage persistence.
-type: core
-library: '@tanstack/devtools'
-library_version: '0.10.12'
 sources:
   - docs/quick-start.md
   - docs/installation.md
@@ -18,6 +13,11 @@ sources:
   - packages/devtools/src/context/devtools-store.ts
   - packages/vue-devtools/src/types.ts
   - packages/react-devtools/src/devtools.tsx
+metadata:
+  origin: TanStack
+  type: core
+  library: '@tanstack/devtools'
+  library_version: '0.10.12'
 ---
 
 # TanStack Devtools App Setup
@@ -132,6 +132,8 @@ npm install -D @tanstack/preact-devtools @tanstack/devtools-vite
 ```
 
 ```tsx
+/** @jsxImportSource preact */
+
 import { TanStackDevtools } from '@tanstack/preact-devtools'
 import { render } from 'preact'
 import App from './App'

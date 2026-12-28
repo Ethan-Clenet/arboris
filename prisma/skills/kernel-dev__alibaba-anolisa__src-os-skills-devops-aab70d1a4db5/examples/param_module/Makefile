@@ -3,10 +3,7 @@ obj-m += param_module.o
 KERNEL_DIR := /lib/modules/$(shell uname -r)/build
 MODULE_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 MODULE_NAME := param_module
-
-ifeq ($(wildcard $(KERNEL_DIR)),)
-$(error Kernel build directory not found: $(KERNEL_DIR). Please run: sudo yum install kernel-devel-$(shell uname -r))
-endif
+MODULE_KO := $(MODULE_DIR)/$(MODULE_NAME).ko
 
 all: check-deps modules
 
@@ -14,15 +11,32 @@ check-deps:
 	@if [ ! -d "$(KERNEL_DIR)" ]; then \
 		echo "Error: Kernel build directory not found: $(KERNEL_DIR)"; \
 		echo "Please run: sudo yum install kernel-devel-$(shell uname -r)"; \
+		echo "On Debian/Ubuntu: sudo apt-get install linux-headers-$(shell uname -r)"; \
+		exit 1; \
+	fi
+	@if [ ! -r "$(KERNEL_DIR)" ] || [ ! -x "$(KERNEL_DIR)" ]; then \
+		echo "Error: Kernel build directory is not accessible: $(KERNEL_DIR)"; \
+		exit 1; \
+	fi
+	@if [ ! -f "$(KERNEL_DIR)/Makefile" ] || [ ! -r "$(KERNEL_DIR)/Makefile" ]; then \
+		echo "Error: Kernel build Makefile not found or not readable: $(KERNEL_DIR)/Makefile"; \
 		exit 1; \
 	fi
 	@echo "✓ Kernel build directory: $(KERNEL_DIR)"
 
 modules:
-	make -C $(KERNEL_DIR) M=$(MODULE_DIR) modules
+	$(MAKE) -C "$(KERNEL_DIR)" M="$(MODULE_DIR)" modules
 
 clean:
-	make -C $(KERNEL_DIR) M=$(MODULE_DIR) clean
+	@if [ ! -d "$(KERNEL_DIR)" ]; then \
+		echo "Kernel build directory not found: $(KERNEL_DIR); skipping clean"; \
+	elif [ ! -r "$(KERNEL_DIR)" ] || [ ! -x "$(KERNEL_DIR)" ]; then \
+		echo "Kernel build directory is not accessible: $(KERNEL_DIR); skipping clean"; \
+	elif [ ! -f "$(KERNEL_DIR)/Makefile" ] || [ ! -r "$(KERNEL_DIR)/Makefile" ]; then \
+		echo "Kernel build Makefile not found or not readable: $(KERNEL_DIR)/Makefile; skipping clean"; \
+	else \
+		$(MAKE) -C "$(KERNEL_DIR)" M="$(MODULE_DIR)" clean; \
+	fi
 
 rebuild: clean all
 
@@ -32,7 +46,7 @@ check-deps modules: | clean
 endif
 
 install:
-	sudo insmod $(MODULE_NAME).ko
+	sudo insmod "$(MODULE_KO)"
 
 unload:
 	sudo rmmod $(MODULE_NAME) || true
@@ -46,9 +60,10 @@ endif
 
 status status-after-unload:
 	@echo "=== Module Status ==="
-	@if lsmod | grep -q "^$(MODULE_NAME) "; then \
+	@lsmod_out=$$(lsmod) || { echo "Error: Failed to query loaded modules (lsmod exited $$?)" >&2; exit 1; }; \
+	if matched=$$(printf '%s\n' "$$lsmod_out" | grep -- "^$(MODULE_NAME)[[:space:]]"); then \
 		echo "Module is loaded"; \
-		lsmod | grep "^$(MODULE_NAME) "; \
+		printf '%s\n' "$$matched"; \
 	else \
 		echo "Module is not loaded"; \
 	fi
@@ -58,10 +73,10 @@ status status-after-unload:
 
 info:
 	@echo "=== Module Information ==="
-	modinfo $(MODULE_NAME).ko 2>/dev/null || echo "Module not compiled yet"
+	modinfo "$(MODULE_KO)" 2>/dev/null || echo "Module not compiled yet"
 	@echo ""
 	@echo "=== Module Parameters ==="
-	@modinfo -p $(MODULE_NAME).ko 2>/dev/null || echo "No parameters"
+	@modinfo -p "$(MODULE_KO)" 2>/dev/null || echo "No parameters"
 
 log:
 	@echo "=== Kernel Logs ==="
@@ -79,6 +94,6 @@ endif
 
 # Load with custom parameters
 load-custom:
-	sudo insmod $(MODULE_NAME).ko greeting="Welcome" repeat_count=3
+	sudo insmod "$(MODULE_KO)" greeting="Welcome" repeat_count=3
 
 .PHONY: all check-deps modules clean rebuild install unload reload status status-after-unload info log test load-custom

@@ -19,7 +19,7 @@ skill-up run [path] [flags]
 | `--exclude-case-name` | — | Exclude matching case names (glob; repeatable). |
 | `--format` | — | Additional `junit` or `html` report (repeatable). `result.json` is always written; `junit` writes `report.xml` and `html` writes `report.html`. `json` is redundant. |
 | `--output-dir` | Directory containing `eval.yaml` | Directory for reports and artifacts. |
-| `--iteration` | `0` (auto) | Repeat selected cases for stability sampling. `0` appends one run after the last existing `iteration-N/` without summarizing past results. Positive N runs N samples in `iteration-1/` through `iteration-N/`; for N > 1, the terminal summary covers only this command's samples. |
+| `--iteration` | `0` (auto) | Repeat selected cases for stability sampling. `0` appends one run after the last existing `iteration-N/` without summarizing past results. Positive N runs N samples in `iteration-1/` through `iteration-N/`; for N > 1, the terminal summary covers only this command's samples and a `stability.json` with the per-case pass counts is written to the workspace root. |
 | `--engine` | Configured value | Override the Agent Engine. |
 | `--runtime` | Configured value | Override `environment.type` (`none`, `opensandbox`, or `docker`). |
 | `--model` | Configured value | Override the model (`provider/name`). |
@@ -85,7 +85,7 @@ skill-up report <path to result.json> [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `--format` | `json` | `json`, `junit`, or `html` (repeatable). |
+| `--format` | `json` | `json`, `junit`, `html`, or `markdown` (repeatable). `markdown` writes `report.md`; `run --format` does not accept it. |
 | `--output-dir` | Directory containing `result.json` | Output directory. |
 
 ```bash
@@ -144,7 +144,11 @@ skill-up debug report <input.json>
       without_skill/     # Only possible with benchmark.enabled=true
         outputs/
         grading.json
+  stability.json         # Only with --iteration N where N > 1
 ```
+
+`stability.json` sits in the workspace root and records, per case, how many of
+the command's samples passed (k of n) plus the full status distribution.
 
 ### grading.json (Anthropic-compatible subset)
 
@@ -152,4 +156,4 @@ The workspace's `grading.json` usually contains only `expectations` and `summary
 
 ### benchmark.json
 
-Baseline comparisons add fields such as `without_skill` and `delta`.
+Baseline comparisons add fields such as `without_skill` and `delta`. `runs[].result.errors` is 1 when a run ended in ERROR and 0 otherwise.

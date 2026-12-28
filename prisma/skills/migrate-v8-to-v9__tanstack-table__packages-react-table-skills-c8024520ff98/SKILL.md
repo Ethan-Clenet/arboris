@@ -5,7 +5,7 @@ metadata:
   origin: TanStack
   type: lifecycle
   library: '@tanstack/react-table'
-  library_version: '9.3.3'
+  library_version: '9.3.8'
   framework: react
 requires:
   - '@tanstack/table-core#migrate-v8-to-v9'

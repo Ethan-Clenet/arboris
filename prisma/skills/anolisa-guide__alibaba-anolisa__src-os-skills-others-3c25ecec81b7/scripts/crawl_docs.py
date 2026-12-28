@@ -3,6 +3,7 @@
 ANOLISA 文档爬取脚本
 使用 markdownify 将 HTML 转换为标准 Markdown 格式
 """
+import copy
 import json
 import os
 import re
@@ -11,13 +12,39 @@ import sys
 import tempfile
 import time
 from datetime import datetime, timezone
+from html import escape as escape_html
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional, Tuple
 from urllib.parse import urljoin
 
-import markdownify
-import requests
-from bs4 import BeautifulSoup
+markdownify = None
+requests = None
+BeautifulSoup = None
+
+
+def _load_crawl_dependencies():
+    """Import crawl libraries only when a crawl or conversion actually runs."""
+    global markdownify, requests, BeautifulSoup
+    if markdownify is not None and requests is not None and BeautifulSoup is not None:
+        return
+    try:
+        import markdownify as markdownify_mod
+        import requests as requests_mod
+        from bs4 import BeautifulSoup as soup_cls
+    except ImportError as exc:
+        raise ImportError(
+            "缺少爬取依赖 requests、beautifulsoup4 或 markdownify: %s" % exc
+        )
+    markdownify = markdownify_mod
+    requests = requests_mod
+    BeautifulSoup = soup_cls
+
+
+try:
+    _load_crawl_dependencies()
+except ImportError:
+    # --help and argument errors must still work before the crawl libraries exist.
+    pass
 
 BASE_URL = "https://help.aliyun.com"
 
@@ -40,6 +67,7 @@ DOC_URLS = [
 
 def get_page_content(url, final_urls=None):
     """获取页面 HTML 内容，并在 final_urls 中记录跟随重定向后的地址"""
+    _load_crawl_dependencies()
     try:
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -72,6 +100,189 @@ def get_page_content(url, final_urls=None):
         print(f"  ❌ 获取失败: {e}")
         return None
 
+
+_TRANSPARENT_INLINE_TAGS = frozenset({
+    "abbr", "acronym", "bdi", "bdo", "big", "cite", "data", "dfn", "font",
+    "ins", "label", "mark", "small", "span", "time", "tt", "u", "var", "wbr",
+})
+_INVISIBLE_MARKUP_NODES = frozenset({"Comment", "Doctype"})
+_EMPHASIS_TAGS = frozenset({"b", "strong", "em", "i"})
+
+
+def _is_transparent_container(node: Any) -> bool:
+    """Return True when markdownify renders node as its children alone."""
+    name = getattr(node, "name", None)
+    if name in _TRANSPARENT_INLINE_TAGS:
+        return True
+    if name == "a":
+        href = node.get("href")
+        return not (isinstance(href, str) and href)
+    return False
+
+
+def _is_chomping_anchor(node: Any) -> bool:
+    return getattr(node, "name", None) == "a" and _is_transparent_container(node)
+
+
+def _trailing_in_anchor(node: Any) -> bool:
+    """Whether node is trailing content of an href-less anchor (chomped)."""
+    while node.next_sibling is None:
+        node = node.parent
+        if not _is_transparent_container(node):
+            return False
+        if _is_chomping_anchor(node):
+            return True
+    return False
+
+
+def _leading_markdown_kind(node: Any, leading: bool = False) -> Optional[str]:
+    """Classify how a node's Markdown starts: word, emphasis, other, or None.
+
+    `leading` marks chomped href-less anchor start content."""
+    if isinstance(node, str):
+        if type(node).__name__ in _INVISIBLE_MARKUP_NODES:
+            return None
+        text = node.lstrip() if leading else node
+        if not text:
+            return None
+        if not text.strip() and _trailing_in_anchor(node):
+            return None
+        if text[0].isspace():
+            return "other"
+        return "word" if text[0].isalnum() else "other"
+    name = getattr(node, "name", None)
+    if name is None:
+        return None
+    if name in _EMPHASIS_TAGS:
+        if not node.get_text(strip=True) and node.find("img") is None:
+            return None
+        lead = re.match(r"[\t \r\n]+", node.get_text())
+        if not leading and lead and "\n" not in lead.group(0) and "\r" not in lead.group(0):
+            return "other"
+        return "emphasis"
+    if not _is_transparent_container(node):
+        return "other"
+    anchor = _is_chomping_anchor(node)
+    for child in node.children:
+        kind = _leading_markdown_kind(child, leading or anchor)
+        if kind is not None:
+            return kind
+    return None
+
+
+def _following_label_target(label: Any, body: Any) -> Tuple[Optional[str], Any]:
+    """Return the kind and insertion node for content after label."""
+    node = label
+    following = label.next_sibling
+    while True:
+        while following is not None:
+            kind = _leading_markdown_kind(following)
+            if kind is not None:
+                return kind, node
+            following = following.next_sibling
+        parent = node.parent
+        if parent is None or parent is body or not _is_transparent_container(parent):
+            return None, node
+        node = parent
+        following = parent.next_sibling
+
+
+def _separate_bold_labels(body: Any) -> None:
+    """Let CommonMark close bold warning labels before the following word.
+
+    Out of scope: flattened/dropped tags (unknown, ruby-like, empty linked
+    anchors, empty code) and symbol-leading text (emoji, ©).
+    """
+    for label in body.find_all(["b", "strong"]):
+        if not label.get_text().endswith((":", "：")):
+            continue
+        if label.find_parent(["pre", "code", "kbd", "samp", re.compile(r"^h[1-6]$")]):
+            continue
+        kind, target = _following_label_target(label, body)
+        if kind not in ("word", "emphasis"):
+            continue
+        target.insert_after(" ")
+
+
+# Tags that markdownify renders as block-level elements.
+_BLOCK_TAGS = frozenset((
+    "article", "blockquote", "caption", "dd", "div", "dl", "dt",
+    "figcaption", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "li",
+    "ol", "p", "pre", "section", "table", "ul",
+))
+
+
+_NON_TEXT_STRINGS = frozenset((
+    "CData", "Comment", "Declaration", "Doctype", "ProcessingInstruction",
+    "Script", "Stylesheet", "TemplateString",
+))
+
+
+def _is_text_node(node: Any) -> bool:
+    """Return True for real text, excluding comments and doctypes."""
+    return isinstance(node, str) and type(node).__name__ not in _NON_TEXT_STRINGS
+
+
+def _video_renders_content(video: Any) -> bool:
+    """Return True when markdownify renders a video tag as visible content."""
+    if video.get("src") or video.get("poster"):
+        return True
+    for source in video.find_all("source"):
+        if source.get("src") is not None:
+            if source.get("src"):
+                return True
+            break
+    return bool(video.get_text(strip=True) or video.find_all("img"))
+
+
+def _renders_nothing(node: Any) -> bool:
+    """Return True when a node produces no visible Markdown content."""
+    if _is_text_node(node):
+        return not node.strip()
+    name = getattr(node, "name", None)
+    if name is None:
+        return True
+    if name == "br":
+        return True
+    if name == "img":
+        return False
+    if name == "q":
+        return False
+    if name == "video":
+        return not _video_renders_content(node)
+    if name in ("sub", "sup") and node.get_text():
+        return False
+    if node.get_text(strip=True):
+        return False
+    return all(_renders_nothing(child) for child in node.children)
+
+
+def _next_visible_sibling(tag: Any) -> Any:
+    """Return the first sibling after tag that renders visible content."""
+    parent = getattr(tag, "parent", None)
+    if parent is None:
+        return None
+    siblings = list(parent.children)
+    for index, child in enumerate(siblings):
+        if child is not tag:
+            continue
+        for sibling in siblings[index + 1:]:
+            if _renders_nothing(sibling):
+                continue
+            return sibling
+        return None
+    return None
+
+
+def _is_inline_node(node: Any) -> bool:
+    """Return True when node is inline text or an inline element."""
+    if node is None:
+        return False
+    if _is_text_node(node):
+        return True
+    return getattr(node, "name", None) not in _BLOCK_TAGS
+
+
 def _separate_cell_paragraphs(body):
     """Keep adjacent paragraphs distinct without splitting a Markdown row."""
     for cell in body.find_all(["td", "th"]):
@@ -93,6 +304,198 @@ def _separate_cell_paragraphs(body):
             previous_paragraph = True
 
 
+def _cell_span(cell, attribute, limit):
+    """Read a bounded span from an HTML attribute, defaulting to one."""
+    value = cell.get(attribute)
+    if not isinstance(value, str):
+        return 1
+    value = value.strip(" \t\n\r\f")
+    if value.startswith("-"):
+        return 1
+    if value.startswith("+"):
+        value = value[1:]
+    digits = re.match(r"[0-9]+", value)
+    if digits is None:
+        return 1
+    # Clamp the text first: int() rejects very long digit strings.
+    value = digits.group(0).lstrip("0") or "0"
+    return limit if len(value) > len(str(limit)) else min(int(value), limit)
+
+
+def _child_tags(tag, names):
+    """Return the direct child elements of tag with one of the given names."""
+    return [child for child in tag.children if getattr(child, "name", None) in names]
+
+
+def _table_row_groups(table):
+    """Yield the rows of each row group in a table, without nested tables."""
+    rows = []
+    for child in _child_tags(table, ("tr", "thead", "tbody", "tfoot")):
+        if child.name == "tr":
+            rows.append(child)
+            continue
+        if rows:
+            yield rows
+            rows = []
+        yield _child_tags(child, ("tr",))
+    if rows:
+        yield rows
+
+
+def _next_carried_column(carried, column):
+    """Return the first carried column at or after `column`, or None."""
+    starts = [start for start in carried if start >= column]
+    return min(starts) if starts else None
+
+
+def _has_tag_factory(candidate):
+    """Return True if candidate defines a real new_tag() method."""
+    if candidate is None:
+        return False
+    # Inspect class and instance attributes directly so bs4 < 4.15 Tag.__getattr__
+    # cannot treat "new_tag" as a child-tag lookup returning None or a Tag.
+    if callable(getattr(type(candidate), "new_tag", None)):
+        return True
+    inst_dict = getattr(candidate, "__dict__", None)
+    return isinstance(inst_dict, dict) and callable(inst_dict.get("new_tag"))
+
+
+def _tag_factory(node, soup=None):
+    """Return the BeautifulSoup (or compatible) factory for creating new tags."""
+    if _has_tag_factory(soup):
+        return soup
+    factory = None
+    seen = set()
+    current = node
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if _has_tag_factory(current):
+            factory = current
+        current = getattr(current, "parent", None)
+    if factory is not None:
+        return factory
+    raise TypeError(
+        "Cannot create gap cell without a BeautifulSoup tag factory"
+    )
+
+
+def _insert_gap_cells(row, count, tag_name, before=None, soup=None):
+    """Insert empty cells so later cells keep their column."""
+    if count <= 0:
+        return
+    factory = _tag_factory(row, soup)
+    for _ in range(count):
+        gap = factory.new_tag(tag_name)
+        if before is None:
+            row.append(gap)
+        else:
+            before.insert_before(gap)
+
+
+def _place_carried_cells(row, carried, column, before=None):
+    """Insert carried rowspan clones at `column`, returning the next column."""
+    while column in carried:
+        _, cell, width = carried.pop(column)
+        clone = copy.copy(cell)
+        del clone["rowspan"]
+        if before is None:
+            row.append(clone)
+        else:
+            before.insert_before(clone)
+        column += width
+    return column
+
+
+def _expand_row_spans(body, soup=None):
+    """Repeat each cell that spans rows in every row it covers."""
+    # Markdown tables have no rowspan. Without the copy, the next row starts
+    # one column early and its cells sit under the wrong headers.
+    # Inner tables go first, so copies of a cell that holds one are complete.
+    factory = soup if _has_tag_factory(soup) else None
+    for table in reversed(body.find_all("table")):
+        for rows in _table_row_groups(table):
+            pending = {}  # first column -> [rows below, cell, width]
+            for index, row in enumerate(rows):
+                started = dict(pending)
+                carried = dict(pending)
+                column = 0
+
+                for cell in _child_tags(row, ("td", "th")):
+                    column = _place_carried_cells(row, carried, column, cell)
+                    width = max(1, _cell_span(cell, "colspan", 1000))
+                    limit = _next_carried_column(carried, column)
+                    if limit is not None and column + width > limit:
+                        width = limit - column
+                    # Hand the renderer the same bounded width used for
+                    # layout. It would parse the original attribute again.
+                    if cell.get("colspan") is not None:
+                        cell["colspan"] = str(width)
+                    # As in HTML, a span ends with its row group, and
+                    # rowspan="0" reaches that end.
+                    span = _cell_span(cell, "rowspan", 65534)
+                    span = min(span or len(rows), len(rows) - index)
+                    if span > 1:
+                        pending[column] = [span - 1, cell, width]
+                    column += width
+                for start in sorted(carried):
+                    if start < column:
+                        continue
+                    if start > column:
+                        _insert_gap_cells(
+                            row,
+                            start - column,
+                            carried[start][1].name,
+                            soup=factory,
+                        )
+                        column = start
+                    column = _place_carried_cells(row, carried, column)
+                for start, entry in started.items():
+                    entry[0] -= 1
+                    if not entry[0] and pending.get(start) is entry:
+                        del pending[start]
+
+
+def _flatten_nested_tables(body: Any, soup: Any) -> None:
+    """Keep nested rows readable inside the single parent Markdown cell."""
+    for table in reversed(body.find_all("table")):
+        parent = table.parent
+        while parent is not None and parent.name not in ("td", "th"):
+            parent = parent.parent
+        if parent is None:
+            continue
+        rows = [
+            _child_tags(row, ("td", "th"))
+            for group in _table_row_groups(table)
+            for row in group
+        ]
+        caption = table.find("caption", recursive=False)
+        if caption is not None:
+            rows.insert(0, [caption])
+        inline = soup.new_tag("span")
+        for row in rows:
+            if not row:
+                continue
+            if inline.contents:
+                inline.append(soup.new_tag("br"))
+            for index, cell in enumerate(row):
+                if index:
+                    inline.append(" | ")
+                for child in list(cell.contents):
+                    inline.append(child.extract())
+        if inline.contents:
+            for side, insert in (
+                ("previous_sibling", table.insert_before),
+                ("next_sibling", table.insert_after),
+            ):
+                sibling = getattr(table, side)
+                while isinstance(sibling, str) and not sibling.strip():
+                    sibling.extract()
+                    sibling = getattr(table, side)
+                if sibling is not None and getattr(sibling, "name", None) != "br":
+                    insert(soup.new_tag("br"))
+        table.replace_with(inline)
+
+
 def _use_newlines_in_code_blocks(body):
     """Replace br inside pre with the newline it displays as."""
     for pre in body.find_all("pre"):
@@ -102,36 +505,168 @@ def _use_newlines_in_code_blocks(body):
             line_break.replace_with("\n")
 
 
+def _normalize_inline_code(body: Any) -> None:
+    """Join command fragments but keep separately marked keys distinct."""
+    inline = ("code", "kbd", "samp")
+    if body.find(inline) is None:
+        return
+    parents = [body]
+    while parents:
+        previous = None
+        for child in list(parents.pop().children):
+            # markdownify omits comments, so their neighbors still touch.
+            if type(child).__name__ == "Comment":
+                continue
+            name = getattr(child, "name", None)
+            if name in inline:
+                if name == "code" and previous is not None and previous.name == "code":
+                    previous.extend(list(child.children))
+                    child.decompose()
+                    continue
+                # markdownify wraps all three in backticks. Touching delimiters
+                # become literal backticks inside a single CommonMark span.
+                if previous is not None:
+                    child.insert_before(" ")
+                previous = child
+            else:
+                # Text, including a single space, ends an adjacent run.
+                previous = None
+                if name and name != "pre":
+                    parents.append(child)
+
+
+def _resolve_guide_url(base: str, target: str) -> str:
+    """Keep an empty query distinct from an absent one on older urljoin versions."""
+    resolved = urljoin(base, target)
+    # A fragment inherits the base query. An explicit '?' clears it, even
+    # when urljoin has copied a previous filter or dropped the delimiter.
+    source = base if target.startswith("#") else target
+    _, delimiter, query = source.partition("#")[0].partition("?")
+    if not delimiter or query:
+        return resolved
+
+    page, _, fragment = resolved.partition("#")
+    return page.partition("?")[0] + "?" + ("#" + fragment if "#" in target else "")
+
+
 def _link_base(soup, page_url):
     """Return the URL that relative targets in the served document refer to."""
     # As in browsers, only the first base with an href counts, even if unusable.
     hrefs = [tag.get("href") for tag in soup.find_all("base")]
     href = next((href for href in hrefs if href is not None), "")
     try:
-        base = urljoin(page_url, href.strip())
+        base = _resolve_guide_url(page_url, href.strip())
     except ValueError:
         return page_url
     return base if base.startswith(("http://", "https://")) else page_url
 
 
+def _mark_task_items(body: Any) -> None:
+    """Convert a leading checkbox when its list item has an inline label."""
+    def first_child(tag: Any) -> Any:
+        return next(
+            (child for child in tag.children if not isinstance(child, str) or child.strip()),
+            None,
+        )
+
+    def enclosing_item(control: Any) -> Any:
+        parent = control.parent
+        while parent is not None and parent.name != "li":
+            parent = parent.parent
+        return parent
+
+    for item in body.find_all("li"):
+        control = first_child(item)
+        while getattr(control, "name", None) in ("p", "label"):
+            control = first_child(control)
+        if (
+            getattr(control, "name", None) != "input"
+            or str(control.get("type", "")).lower() != "checkbox"
+            or sum(enclosing_item(node) is item for node in item.find_all("input")) != 1
+        ):
+            continue
+
+        # Keep the marker with its inline label. An empty control paragraph
+        # must not produce a marker on its own line before a later paragraph.
+        prefix = []
+        label = None
+        siblings = iter(control.parent.children)
+        for sibling in siblings:
+            if sibling is control:
+                break
+        for sibling in siblings:
+            if getattr(sibling, "name", None) == "br" or (
+                isinstance(sibling, str) and not sibling.strip()
+            ):
+                prefix.append(sibling)
+                continue
+            if isinstance(sibling, str) or getattr(sibling, "name", None) in (
+                "a", "b", "code", "em", "i", "img", "label", "span", "strong", "s", "del",
+            ):
+                label = sibling
+            break
+        if label is None:
+            continue
+        for sibling in prefix:
+            if isinstance(sibling, str):
+                sibling.replace_with("")
+            else:
+                sibling.decompose()
+        if isinstance(label, str):
+            label.replace_with(label.lstrip())
+        control.replace_with("[x] " if "checked" in control.attrs else "[ ] ")
+
+
+def _plain_title_line(text: str, *, strip_site_suffix: bool = False) -> str:
+    """Collapse title whitespace without interpreting inline punctuation."""
+    line = re.sub(r"\s+", " ", text)
+    if strip_site_suffix:
+        # Split before trimming so a suffix-only <title> has an empty prefix.
+        # The same spaced hyphen in an authored <h1> belongs to the title.
+        line = line.partition(" - ")[0]
+    return line.strip()
+
+
+def _extract_document_title(soup: Any) -> str:
+    """Return a single-line non-empty page title from <h1>, <title>, or default."""
+    for heading in soup.find_all('h1'):
+        title = _plain_title_line(heading.get_text())
+        if title:
+            return title
+
+    title_tag = soup.find('title')
+    if title_tag is not None:
+        title = _plain_title_line(title_tag.get_text(), strip_site_suffix=True)
+        if title:
+            return title
+
+    return "未知标题"
+
+
+def _escape_literal_references(text: str) -> str:
+    """Protect already decoded character references from Markdown's second pass."""
+    return re.sub(r"&(?=[A-Za-z0-9#]+;)", "&amp;", text)
+
+
 def extract_markdown(html, url, final_url=None):
     """使用 markdownify 提取并转换为 Markdown 格式"""
+    _load_crawl_dependencies()
     if not isinstance(html, str) or not html.strip():
         print("  ❌ 页面内容为空")
         return None
 
+    # html.parser preserves source CRLF in preformatted text. Normalize before
+    # parsing so Windows text output cannot turn one break into CR CR LF.
+    html = html.replace("\r\n", "\n").replace("\r", "\n")
     soup = BeautifulSoup(html, 'html.parser')
 
+    # Inert templates can contain a full article skeleton or a placeholder
+    # image. Remove them before selecting the page metadata and article.
+    for template in reversed(soup.find_all("template")):
+        template.decompose()
+
     # 提取标题
-    title_tag = soup.find('h1')
-    if not title_tag:
-        title_tag = soup.find('title')
-    title = title_tag.get_text(strip=True) if title_tag else "未知标题"
-    # 清理标题中的网页后缀
-    if ' - ' in title:
-        title = title.split(' - ')[0]
-    if 'Alibaba Cloud Linux' in title:
-        title = title.replace(' - Alibaba Cloud Linux(Alinux)-阿里云帮助中心', '').strip()
+    title = _extract_document_title(soup)
 
     # 提取 meta 信息
     meta_modified = soup.find('meta', {'name': 'last-modified'})
@@ -156,10 +691,22 @@ def extract_markdown(html, url, final_url=None):
     for tag in markdown_body.find_all(['script', 'style', 'nav', 'footer', 'header']):
         tag.decompose()
 
+    # Separators and breaks can produce nonempty Markdown even when the
+    # response contains no instructions. Keep an existing cache in that case.
+    if not markdown_body.get_text(strip=True) and not any(
+        (image.get("src") or "").strip() for image in markdown_body.find_all("img")
+    ):
+        print("  ❌ 提取的文档内容为空")
+        return None
+
     # Cached Markdown no longer has the source page's URL context.
     link_base = _link_base(soup, final_url or BASE_URL + url)
     for element, attribute in (("a", "href"), ("img", "src")):
         for tag in markdown_body.find_all(element):
+            alt = tag.get("alt") if element == "img" else None
+            if isinstance(alt, str):
+                # Normalize before either markdownify conversion path.
+                tag["alt"] = _normalize_image_alt(alt)
             target = tag.get(attribute)
             if not isinstance(target, str):
                 continue
@@ -167,18 +714,38 @@ def extract_markdown(html, url, final_url=None):
             if not target:
                 continue
             try:
-                resolved = urljoin(link_base, target).replace(" ", "%20")
+                resolved = _resolve_guide_url(link_base, target)
+                resolved = resolved.replace(" ", "%20").replace("\\", "%5C")
             except ValueError:
                 # Keep malformed source targets rather than aborting the page.
                 continue
+            # HTML parsing already decoded the attribute. A literal &copy;
+            # in the URL must survive Markdown's own entity decoding.
+            resolved = _escape_literal_references(resolved)
             # In Markdown's <...> form, parentheses are literal even when unpaired.
             # Encode angle brackets so they cannot terminate the destination early.
             if "(" in resolved or ")" in resolved:
                 resolved = f"<{resolved.replace('<', '%3C').replace('>', '%3E')}>"
             tag[attribute] = resolved
+            link_title = tag.get("title")
+            if isinstance(link_title, str):
+                tag["title"] = _sanitize_link_title(link_title)
 
+    # Markdown has no disclosure widget. Preserve both block boundaries so
+    # the summary, instructions and next alternative cannot become one line.
+    for panel in markdown_body.find_all("details"):
+        panel.name = "div"
+        for label in panel.find_all("summary", recursive=False):
+            label.name = "p"
+
+    _separate_bold_labels(markdown_body)
+    _expand_row_spans(markdown_body, soup)
     _separate_cell_paragraphs(markdown_body)
+    _flatten_nested_tables(markdown_body, soup)
     _use_newlines_in_code_blocks(markdown_body)
+    _mark_task_items(markdown_body)
+
+    _normalize_inline_code(markdown_body)
 
     # 使用 markdownify 转换
     # heading_style='ATX' 使用 # 标题格式
@@ -200,36 +767,303 @@ def extract_markdown(html, url, final_url=None):
     }
 
 
+def _normalize_image_alt(text: str) -> str:
+    """Keep a decoded HTML attribute literal inside a Markdown image label."""
+    # Blank lines split the image (and any enclosing link) into paragraphs.
+    # A Markdown renderer would also parse <PATH> and decode &copy; again.
+    single_line = re.sub(r"[\r\n][ \r\n\t]*", " ", text)
+    return escape_html(single_line, quote=False)
+
+
+def _escape_label(text: str) -> str:
+    """Quote literal label delimiters and backslashes outside code spans."""
+    return re.sub(r"([\\\[\]`])", r"\\\1", text)
+
+
+def _code_fence(text: str) -> str:
+    """Use at least three backticks and outgrow every run in the example."""
+    if "```" not in text:
+        return "```"
+    return "`" * (1 + max(map(len, re.findall(r"`+", text))))
+
+
+def _table_code_line(line: str) -> str:
+    if not line:
+        return ""
+    fence = _code_fence(line)
+    # CommonMark removes one space on each side, except in all-space spans.
+    padding = " " if line.strip(" ") else ""
+    return f"{fence}{padding}{line}{padding}{fence}"
+
+
+def _fence_language(pre: Any) -> str:
+    """Prefer the code's language, falling back to the guide's pre class."""
+    # Table cells flatten newlines, so a fence label would become literal code.
+    if pre.find_parent(["td", "th"]):
+        return ""
+    for tag in (pre.find("code"), pre):
+        if tag is None:
+            continue
+        for name in tag.get("class", []):
+            if re.fullmatch(r"language-[\w.+#-]+", name):
+                return name[len("language-"):]
+    return ""
+def _sanitize_link_title(title: str) -> str:
+    """Keep control characters and backslashes in a link title from breaking Markdown."""
+    return re.sub(r"[\x00-\x1f\x7f]", " ", title).replace("\\", "\\\\")
+
+
+def _html_int_attribute(tag: Any, attribute: str) -> int | None:
+    """Return a signed ASCII integer attribute, or None for invalid values."""
+    if not tag.has_attr(attribute):
+        return None
+    value = tag.get(attribute)
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not re.fullmatch(r"[+-]?[0-9]+", text):
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
+def _ordered_item_numbers(parent: Any) -> dict[int, int]:
+    """Number the direct children of one <ol>, including empty reset items."""
+    items = parent.find_all("li", recursive=False)
+    reversed_list = parent.has_attr("reversed")
+    number = _html_int_attribute(parent, "start")
+    if number is None:
+        number = len(items) if reversed_list else 1
+    # BeautifulSoup compares tags by contents. Equal siblings need distinct numbers.
+    numbers = {}
+    for item in items:
+        value = _html_int_attribute(item, "value")
+        if value is not None:
+            number = value
+        numbers[id(item)] = number
+        number += -1 if reversed_list else 1
+    return numbers
+
+
 def _convert_guide(html: str) -> str:
-    """Preserve table images and choose code fences before HTML boundaries are lost."""
-    options = dict(heading_style="ATX", bullets="-", strip=["script", "style"], table_infer_header=True)
-    if "<pre" not in html and not ("<table" in html and "<img" in html):
+    """Preserve table markup and choose code fences before HTML boundaries are lost."""
+    _load_crawl_dependencies()
+    options = dict(
+        heading_style="ATX", bullets="-", strip=["script", "style"],
+        table_infer_header=True, code_language_callback=_fence_language,
+    )
+    # markdownify checks only the immediate parent for inline images.
+    # Use the ancestor-aware converter for headings with wrapped diagrams.
+    options["keep_inline_images_in"] = ["a"]
+    heading_images = "<img" in html and re.search(r"<h[1-6]\b", html)
+    table_markup = "<table" in html and ("<img" in html or "<br" in html or "|" in html)
+    ordered_markup = (
+        re.search(
+            r"<ol\b[^>]*[\s](?:start|reversed)\b|<li\b[^>]*[\s]value\s*=",
+            html,
+            re.IGNORECASE,
+        )
+        is not None
+    )
+    has_labels = ("<a " in html or "<img" in html) and any(c in html for c in "[]\\`")
+    has_emphasis_in_alt = "<img" in html and re.search(r'<img\b[^>]*\balt="[^"]*[*_]', html)
+    has_scripts = "<sup" in html or "<sub" in html
+    has_lists = "<ul" in html or "<ol" in html
+    # The fast path sees HTML entities, while escape() sees decoded text.
+    # In <your region>, CommonMark treats the second word as an HTML attribute.
+    word = r"[A-Za-z][A-Za-z0-9-]*"
+    placeholder = rf"(?!br(?:&gt;|>))/?{word}(?:[ \t\r\n]+{word})*"
+    has_placeholders = re.search(rf"&lt;{placeholder}&gt;", html)
+    if (
+        "<pre" not in html and "<code" not in html and not heading_images
+        and not has_labels and not table_markup and not has_scripts
+        and not has_lists and not ordered_markup and not has_placeholders
+        and not re.search(r"&amp;[A-Za-z0-9#]+;", html)
+        and "`" not in html and not has_emphasis_in_alt
+    ):
         return markdownify.markdownify(html, **options)
 
-    class GuideConverter(markdownify.MarkdownConverter):
-        def convert_pre(self, el: Any, text: str, *args: Any, **kwargs: Any) -> str:
-            if "```" not in text:
-                return super().convert_pre(el, text, *args, **kwargs)
-            fence = "`" * (1 + max(map(len, re.findall(r"`+", text))))
-            language = ""
-            code = el.find("code")
-            for name in code.get("class", []) if code else []:
-                if re.fullmatch(r"language-[\w.+#-]+", name):
-                    language = name[len("language-"):]
-                    break
-            body = text.strip("\n")
-            return f"\n\n{fence}{language}\n{body}\n{fence}\n\n"
+    def escape_placeholders(prose: str) -> str:
+        # CommonMark reads a literal <instance-id> as a tag.
+        return re.sub(rf"<(?={placeholder}>)", "&lt;", prose)
 
-        def convert_img(self, el: Any, text: str, *args: Any, **kwargs: Any) -> str:
+    # The parsed tags stay alive for this conversion only.
+    ordered_numbers: dict[int, int] = {}
+
+    class GuideConverter(markdownify.MarkdownConverter):
+
+        def process_text(self, el: Any, parent_tags: Any = None) -> str:
+            # Quoted arguments can contain significant repeated spaces.
+            if parent_tags and "code" in parent_tags and "pre" not in parent_tags:
+                parent_tags = parent_tags | {"pre"}
+            return super().process_text(el, parent_tags)
+
+        def convert_hN(self, n: int, el: Any, text: str, parent_tags: Any) -> str:
+            if "_inline" in parent_tags or el.find("code") is None:
+                return super().convert_hN(n, el, text, parent_tags)
+            # markdownify collapses whitespace again across the whole heading.
+            # Keep ATX headings on one line and let _normalize_heading clean prose.
+            hashes = "#" * max(1, min(6, n))
+            title = text.strip().replace("\n", " ")
+            return f"\n\n{hashes} {title}\n\n"
+
+        def convert_li(self, el: Any, text: str, *args: Any, **kwargs: Any) -> str:
+            parent = el.parent
+            if parent is None or parent.name != "ol":
+                return super().convert_li(el, text, *args, **kwargs)
+            text = (text or "").strip()
+            if not text:
+                return "\n"
+            if id(el) not in ordered_numbers:
+                ordered_numbers.update(_ordered_item_numbers(parent))
+            bullet = f"{ordered_numbers[id(el)]}. "
+            bullet_width = len(bullet)
+            bullet_indent = " " * bullet_width
+            text = re.sub(
+                r"^(.*)",
+                lambda match: bullet_indent + match.group(1) if match.group(1) else "",
+                text,
+                flags=re.MULTILINE,
+            )
+            text = bullet + text[bullet_width:]
+            return f"{text}\n"
+
+        def escape(self, text: str, parent_tags: Any) -> str:
+            # markdownify skips escape() for code. Protect authored text
+            # before adding our own entities for literal placeholders.
+            text = _escape_literal_references(text)
+            escape = super().escape
+            if "a" in parent_tags:
+                # Link-like text here is part of the label. Only code is verbatim.
+                return _transform_inline_prose(
+                    text,
+                    lambda part: escape(
+                        _escape_label(escape_placeholders(part)), parent_tags
+                    ),
+                    protect_targets=False,
+                )
+
+            def literal_prose(part: str) -> str:
+                # Preserve each literal backslash before the escaping backslash.
+                prose = escape(escape_placeholders(part), parent_tags)
+                return re.sub(r"(\\*)`", lambda m: m.group(1) * 2 + r"\`", prose)
+
+            # Preserve code-form arguments such as `<ID>` without treating
+            # unrelated backticks in the same text node as code delimiters.
+            if "<" not in text or "`" not in text:
+                return literal_prose(text)
+            pieces = []
+            cursor = 0
+            for start, end in _protected_inline_spans(text, protect_targets=False):
+                span = text[start:end]
+                if not re.fullmatch(rf"`+<{placeholder}>`+", span):
+                    continue
+                pieces.append(literal_prose(text[cursor:start]))
+                pieces.append(span)
+                cursor = end
+            pieces.append(literal_prose(text[cursor:]))
+            return "".join(pieces)
+
+        def convert_br(self, el: Any, text: str, *args: Any, **kwargs: Any) -> str:
+            # A physical newline would split the row. Use the same inline
+            # break as adjacent cell paragraphs, except in literal code.
+            if el.find_parent(["td", "th"]) and not el.find_parent(
+                ["code", "pre", "kbd", "samp"]
+            ):
+                return "<br>"
+            return super().convert_br(el, text, *args, **kwargs)
+
+        def convert_sup(self, el: Any, text: str, parent_tags: Any) -> str:
+            # Flattening an exponent can change a documented quantity.
+            if not text or "pre" in parent_tags or "code" in parent_tags:
+                return text
+            return f"<{el.name}>{text}</{el.name}>"
+
+        convert_sub = convert_sup
+
+        def convert_pre(self, el: Any, text: str, *args: Any, **kwargs: Any) -> str:
+            if el.find_parent(["td", "th"]):
+                # Cell rendering flattens newlines. Protect each line before
+                # markdownify can trim an escaped space from a command.
+                lines = text.strip("\n").split("\n")
+                spans = "<br>".join(_table_code_line(line) for line in lines)
+                # Separate neighboring backtick runs even for an empty block.
+                return f"\n\n{spans}\n\n"
+            if not text:
+                return super().convert_pre(el, text, *args, **kwargs)
+            fence = _code_fence(text)
+            language = _fence_language(el)
+            # Only add the newline needed to put the closing fence on its own line.
+            body = text if text.endswith("\n") else text + "\n"
+            return f"\n\n{fence}{language}\n{body}{fence}\n\n"
+
+        def convert_img(self, el: Any, text: str, parent_tags: Any) -> str:
+            # Attribute text cannot contain authored HTML code or emphasis.
+            if el.get("alt"):
+                el["alt"] = re.sub(r"([\\\[\]`*_])", r"\\\1", el["alt"])
             # Inline mode keeps only alt text, losing image-only links as well.
             # A link or paragraph may separate the image from the table cell.
             if el.get("src") and el.find_parent(["td", "th"]):
                 image = super().convert_img(el, text, set())
                 # A pipe in the newly retained URL or title must not split the row.
                 return image.replace("|", r"\|")
-            return super().convert_img(el, text, *args, **kwargs)
+            if el.get("src") and parent_tags.intersection({"h1", "h2", "h3", "h4", "h5", "h6"}):
+                return super().convert_img(el, text, set())
+            return super().convert_img(el, text, parent_tags)
+
+        def convert_list(self, el: Any, text: str, parent_tags: Any) -> str:
+            # A nested list ends with a bare newline, so inline siblings after
+            # it would otherwise continue the last nested item.
+            result = super().convert_list(el, text, parent_tags)
+            if "li" in parent_tags and _is_inline_node(_next_visible_sibling(el)):
+                return result + "\n\n" if result.strip() else "\n\n"
+            return result
+
+        convert_ul = convert_list
+        convert_ol = convert_list
+
+        def convert_td(self, el: Any, text: str, *args: Any, **kwargs: Any) -> str:
+            return super().convert_td(el, _escape_cell_pipes(text), *args, **kwargs)
+
+        def convert_th(self, el: Any, text: str, *args: Any, **kwargs: Any) -> str:
+            return super().convert_th(el, _escape_cell_pipes(text), *args, **kwargs)
 
     return GuideConverter(**options).convert(html)
+
+
+def _escape_cell_pipes(text: str) -> str:
+    """Escape bare pipes inside a table cell so GFM does not split the row.
+
+    GFM treats "|" as a cell separator even inside a code span, so text such
+    as `/mode approval [recommend|auto|trust]` added extra cells and shifted
+    the whole table. Inside code every input backslash is literal. Give
+    the table parser its own escape so it cannot consume one from the code.
+    """
+    if "|" not in text:
+        return text
+    parts = []
+    cursor = 0
+    for start, end in _protected_inline_spans(text):
+        if text[start] != "`":  # Link targets use the normal escaping rules.
+            continue
+        parts.append(_escape_prose_pipes(text[cursor:start]))
+        parts.append(text[start:end].replace("|", r"\|"))
+        cursor = end
+    parts.append(_escape_prose_pipes(text[cursor:]))
+    return "".join(parts)
+
+
+def _escape_prose_pipes(text: str) -> str:
+    """Keep existing escapes such as those added by convert_img."""
+    pieces = []
+    for index, character in enumerate(text):
+        if character == "|" and _trailing_backslashes(text, index) % 2 == 0:
+            pieces.append("\\|")
+        else:
+            pieces.append(character)
+    return "".join(pieces)
 
 
 def _trailing_backslashes(text: str, end: int) -> int:
@@ -300,8 +1134,10 @@ def _is_inline_code_boundary(text: str, newline_pos: int) -> bool:
     return False
 
 
-def _protected_inline_spans(text: str) -> Iterator[Tuple[int, int]]:
-    """Protect inline code and link targets from prose cleanup."""
+def _protected_inline_spans(
+    text: str, *, protect_targets: bool = True
+) -> Iterator[Tuple[int, int]]:
+    """Protect inline code and, for assembled Markdown, link targets."""
     runs = list(re.finditer(r'`+|\n', text))
     next_run = {}
     code_ends = {}
@@ -345,7 +1181,7 @@ def _protected_inline_spans(text: str) -> Iterator[Tuple[int, int]]:
                 cursor = code_ends[start]
                 yield start, cursor
             continue
-        if character == '[':
+        if protect_targets and character == "[":
             label_depth += 1
         elif character == ']' and label_depth:
             label_depth -= 1
@@ -391,11 +1227,13 @@ def _link_target_end(text: str, start: int) -> Optional[int]:
     return None
 
 
-def _transform_inline_prose(text: str, transform: Callable[[str], str]) -> str:
-    """Apply cleanup only to text outside inline code and link targets."""
+def _transform_inline_prose(
+    text: str, transform: Callable[[str], str], *, protect_targets: bool = True
+) -> str:
+    """Apply cleanup only to text outside protected spans."""
     parts = []
     cursor = 0
-    for start, end in _protected_inline_spans(text):
+    for start, end in _protected_inline_spans(text, protect_targets=protect_targets):
         parts.append(transform(text[cursor:start]))
         parts.append(text[start:end])
         cursor = end
@@ -410,6 +1248,42 @@ def _normalize_heading(title: str) -> str:
     ).strip()
 
 
+def _continue_containers(line: str, prefixes: list) -> Tuple[str, list]:
+    """Strip active quote markers and list indents up to the first dedent."""
+    for depth, width in enumerate(prefixes):
+        if width is None:
+            quote = re.match(r' {0,3}> ?', line)
+            if not quote:
+                return line, prefixes[:depth]
+            line = line[quote.end():]
+        elif line.startswith(' ' * width):
+            line = line[width:]
+        elif line.strip():
+            return line, prefixes[:depth]
+        else:
+            # A blank line between blocks need not carry the list indent.
+            line = ''
+    return line, prefixes
+
+
+def _start_containers(line: str, prefixes: list) -> str:
+    """Record new containers before testing the relative fence indentation."""
+    while True:
+        quote = re.match(r' {0,3}> ?', line)
+        if quote:
+            prefixes.append(None)
+            line = line[quote.end():]
+            continue
+        item = re.match(r' {0,3}(?:[-*+]|\d{1,9}[.)])( +)', line)
+        if not item:
+            return line
+        # Include the marker's leading indent. Five or more spaces after a
+        # marker start indented code, so only one is list padding.
+        width = item.end() if len(item[1]) <= 4 else item.start(1) + 1
+        prefixes.append(width)
+        line = line[width:]
+
+
 def post_process_markdown(content):
     """Markdown 后处理：优化格式（跳过围栏代码块内部）"""
 
@@ -417,42 +1291,38 @@ def post_process_markdown(content):
     segments = []
     prose_buf = []
     fence_buf = []
-    in_fence = False
-    fence_char = ''
-    fence_len = 0
+    fence = ''
+    prefixes = []
 
     for line in lines:
-        leading_spaces = len(line) - len(line.lstrip(' '))
-        stripped = line[leading_spaces:]
-        fence_match = re.match(r'^(`{3,}|~{3,})', stripped) if leading_spaces <= 3 else None
-        if fence_match:
-            marker = fence_match.group(1)
-            if not in_fence:
-                # A backtick fence cannot have backticks in its info string.
-                if marker[0] == "`" and "`" in stripped[len(marker):]:
-                    prose_buf.append(line)
-                    continue
-                if prose_buf:
-                    segments.append((False, '\n'.join(prose_buf)))
-                    prose_buf = []
-                in_fence = True
-                fence_char = marker[0]
-                fence_len = len(marker)
-                fence_buf.append(line)
-                continue
-            if (
-                marker[0] == fence_char
-                and len(marker) >= fence_len
-                and not stripped[len(marker):].strip()
-            ):
-                fence_buf.append(line)
+        view, active = _continue_containers(line, prefixes)
+        if fence and active != prefixes:
+            # The enclosing item or quote ended without an explicit closer.
+            segments.append((True, '\n'.join(fence_buf)))
+            fence_buf = []
+            fence = ''
+        prefixes = active
+        if not fence:
+            view = _start_containers(view, prefixes)
+
+        marker = re.match(r' {0,3}(`{3,}|~{3,})(.*)', view)
+        if fence:
+            fence_buf.append(line)
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
                 segments.append((True, '\n'.join(fence_buf)))
                 fence_buf = []
-                in_fence = False
-                fence_char = ''
-                fence_len = 0
+                fence = ''
+            continue
+
+        if marker:
+            # A backtick fence cannot have backticks in its info string.
+            if marker[1][0] == "`" and "`" in marker[2]:
+                prose_buf.append(line)
                 continue
-        if in_fence:
+            if prose_buf:
+                segments.append((False, '\n'.join(prose_buf)))
+                prose_buf = []
+            fence = marker[1]
             fence_buf.append(line)
             continue
 
@@ -507,17 +1377,41 @@ def _write_text_atomic(output_path, content):
             pass
         raise
 
+
+def _escape_heading_literal(text: str) -> str:
+    """Keep decoded page text literal through Markdown's inline parser."""
+    # HTML parsing has already decoded the title. Protect both <PATH> and
+    # literal entity spellings such as &copy; from a second interpretation.
+    escaped = escape_html(text, quote=False)
+    # Quote backslashes, brackets and backticks before adding escapes for
+    # emphasis and strikethrough. The body's heading cleanup drops literal **.
+    return re.sub(r"([*_~])", r"\\\1", _escape_label(escaped))
+
+
+def _format_cache_heading(title: object) -> str:
+    """Serialize one ATX heading without changing the plain summary title."""
+    line = _plain_title_line(title) if isinstance(title, str) else ""
+    if not line:
+        raise ValueError("Markdown title is empty")
+
+    heading = "# " + _escape_heading_literal(line)
+    # Only a space-separated final run of hashes can close an ATX heading.
+    # Escaping its first hash also handles an all-hash title and leaves C# alone.
+    return re.sub(r" (#+)$", r" \\\1", heading)
+
+
 def save_markdown_file(data, output_path):
     """保存为 Markdown 文件"""
     if not data or not isinstance(data.get('content'), str) or not data['content'].strip():
         raise ValueError("Markdown content is empty")
+    heading = _format_cache_heading(data.get("title"))
 
     # Keep the offset: hosts and containers in other zones may read this cache.
     # Starting from UTC also keeps a repeated daylight-saving hour unambiguous.
     crawl_time = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
     
     # 构建文件内容
-    file_content = f"""# {data['title']}
+    file_content = f"""{heading}
 
 > **爬取时间**: {crawl_time}
 > **原文链接**: {data['full_url']}
@@ -586,8 +1480,8 @@ def crawl_all_docs(reference_dir):
         output_path = reference_dir / f"{filename}.md"
         try:
             save_markdown_file(data, output_path)
-        except OSError as exc:
-            reason = f"Cannot save {output_path.name}: {exc.strerror or type(exc).__name__}"
+        except (OSError, ValueError) as exc:
+            reason = f"Cannot save {output_path.name}: {getattr(exc, 'strerror', None) or str(exc)}"
             print(reason, file=sys.stderr)
             results.append({
                 'filename': filename,
@@ -716,9 +1610,22 @@ def _resolve_default_output_dir(
 OUTPUT_LOCK_TIMEOUT = 420.0
 
 
+def _has_control_or_invalid_utf8(value: str) -> bool:
+    if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in value):
+        return True
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
 def _load_dir_lock_helpers():
     import importlib.util
-    spec = importlib.util.spec_from_file_location("setup_env", Path(__file__).resolve().parent / "setup_env.py")
+    setup_path = Path(__file__).resolve().parent / "setup_env.py"
+    spec = importlib.util.spec_from_file_location("setup_env", setup_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"无法加载目录锁辅助模块: {setup_path}")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod.acquire_dir_lock, mod.release_dir_lock, mod.inherited_dir_lock_matches
@@ -731,19 +1638,30 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='ANOLISA 文档爬取脚本')
     parser.add_argument('--output-dir', type=str, help='指定输出目录（默认使用用户缓存目录）')
     args = parser.parse_args(argv)
-    
+
     # 确定输出目录
     if args.output_dir is not None:
-        if not args.output_dir.strip() or "\x00" in args.output_dir:
-            print("错误: --output-dir 不能为空、纯空白或包含 NUL 字符", file=sys.stderr)
+        if not args.output_dir.strip() or _has_control_or_invalid_utf8(args.output_dir):
+            print("错误: --output-dir 不能为空、纯空白或包含控制字符/非法 UTF-8", file=sys.stderr)
             return 1
+    try:
+        _load_crawl_dependencies()
+    except ImportError as exc:
+        print("错误: %s" % exc, file=sys.stderr)
+        return 1
+    if args.output_dir is not None:
         # 用户指定输出目录
         reference_dir = Path(args.output_dir)
     else:
         reference_dir = _resolve_default_output_dir()
     
-    # 确保 reference 目录存在
-    acquire_dir_lock, release_dir_lock, inherited_matches = _load_dir_lock_helpers()
+    # 加载目录锁辅助函数，避免 setup_env.py 缺失、不可读或损坏时抛出未捕获回溯
+    try:
+        acquire_dir_lock, release_dir_lock, inherited_matches = _load_dir_lock_helpers()
+    except (OSError, ImportError, AttributeError, SyntaxError, RuntimeError) as e:
+        print(f"错误: 无法加载目录锁辅助模块: {e}", file=sys.stderr)
+        return 1
+    # 确保 reference 目录存在并获取目录锁
     lock_fd = None
     owns_lock = False
     try:
@@ -754,6 +1672,13 @@ def main(argv=None):
             if lock_fd is None:
                 print(f"错误: 输出目录正被其他爬取进程占用: {reference_dir}", file=sys.stderr)
                 return 1
+            if 0 <= lock_fd <= 2:
+                # A closed stdio descriptor lets os.open() hand out fd 0/1/2.
+                import fcntl
+
+                new_fd = fcntl.fcntl(lock_fd, fcntl.F_DUPFD, 3)
+                os.close(lock_fd)
+                lock_fd = new_fd
             owns_lock = True
     except OSError as e:
         print(f"错误: 无法锁定输出目录 {reference_dir}: {e}", file=sys.stderr)
@@ -769,6 +1694,12 @@ def main(argv=None):
             f"错误: {summary['failed_count']}/{summary['total_docs']} 篇文档爬取失败",
             file=sys.stderr,
         )
+        for result in summary.get('results') or []:
+            if isinstance(result, dict) and result.get('status') == 'failed':
+                print(
+                    f"  - {result.get('filename', '?')}: {result.get('error', '未知错误')}",
+                    file=sys.stderr,
+                )
         return 1
     if summary.get('summary_error'):
         return 1

@@ -7,15 +7,15 @@ description: >
   HTTPS), production stripping (removeDevtoolsOnBuild), editor integration
   (launch-editor, custom editor.open). Must be FIRST plugin in Vite config.
   Vite ^6 || ^7 only.
-type: core
-library: tanstack-devtools
-library_version: '0.10.12'
 sources:
   - 'TanStack/devtools:docs/vite-plugin.md'
   - 'TanStack/devtools:docs/source-inspector.md'
   - 'TanStack/devtools:packages/devtools-vite/src/plugin.ts'
 metadata:
   origin: TanStack
+  type: core
+  library: tanstack-devtools
+  library_version: '0.10.12'
 ---
 
 Configure @tanstack/devtools-vite -- the Vite plugin that enhances TanStack Devtools with source inspection, console piping, enhanced logging, a server event bus, production stripping, editor integration, and a plugin marketplace. The plugin returns an array of sub-plugins, all using `enforce: 'pre'`, so it must be the FIRST plugin in the Vite config.
@@ -74,10 +74,10 @@ From `packages/devtools-vite/src/index.ts`:
 | `@tanstack/devtools:custom-server`            | Starts ServerEventBus, registers middleware for open-source/console-pipe endpoints                                 | dev mode                                                   |
 | `@tanstack/devtools:remove-devtools-on-build` | Strips devtools imports/JSX from production bundles                                                                | build command or production mode + `removeDevtoolsOnBuild` |
 | `@tanstack/devtools:event-client-setup`       | Marketplace: listens for install/add-plugin events via devtoolsEventClient                                         | dev mode + serve + not CI                                  |
-| `@tanstack/devtools:console-pipe-transform`   | Injects runtime console-pipe code into entry files                                                                 | dev mode + serve + `consolePiping.enabled`                 |
+| `@tanstack/devtools:console-pipe-transform`   | Imports the runtime console pipe in the app's entries                                                              | dev mode + serve + `consolePiping.enabled`                 |
 | `@tanstack/devtools:better-console-logs`      | AST transform prepending source location to `console.log`/`console.error`                                          | dev mode + `enhancedLogs.enabled`                          |
 | `@tanstack/devtools:inject-plugin`            | Detects which file imports TanStackDevtools (for marketplace injection)                                            | dev mode + serve                                           |
-| `@tanstack/devtools:connection-injection`     | Replaces `__TANSTACK_DEVTOOLS_PORT__`, `__TANSTACK_DEVTOOLS_HOST__`, `__TANSTACK_DEVTOOLS_PROTOCOL__` placeholders | dev mode + serve                                           |
+| `@tanstack/devtools:connection-injection`     | Provides `__TANSTACK_DEVTOOLS_PORT__`, `__TANSTACK_DEVTOOLS_HOST__`, `__TANSTACK_DEVTOOLS_PROTOCOL__` placeholders | dev mode + serve                                           |
 
 ## Subsystem Details
 
@@ -110,7 +110,7 @@ devtools({
 
 ### Console Piping
 
-Bidirectional console piping between client and server. Injects runtime code (IIFE) into entry files that:
+Bidirectional console piping between client and server. Imports runtime code in the entries of the app that:
 
 **Client side:**
 
@@ -121,10 +121,10 @@ Bidirectional console piping between client and server. Injects runtime code (II
 
 **Server side (SSR/Nitro):**
 
-1. Wraps `console[level]` to batch and POST entries to `<viteServerUrl>/__tsd/console-pipe/server`
+1. Wraps `console[level]` to batch and POST entries to `<viteServerUrl>/__tsd/console-pipe/server`, or with `server.https` to a local HTTP server on `127.0.0.1`, because the runtime may not trust the certificate
 2. These are then broadcast to all SSE clients
 
-**Entry file detection:** looks for `<html` tag, `StartClient`, `hydrateRoot`, `createRoot`, or `solid-js/web` / `@solidjs/web` + `render(` in code.
+**Entry detection:** an entry is a module that no other file of the app imports, on the client and on the server. It does not depend on the framework. The plugin adds an import of the virtual module `virtual:tanstack-devtools-console-pipe` before its other imports.
 
 **Source files:** `packages/devtools-vite/src/virtual-console.ts`, `packages/devtools-vite/src/utils.ts` (middleware handlers)
 
@@ -182,7 +182,7 @@ A WebSocket + SSE server for devtools-to-client communication. Managed by `@tans
 - On EADDRINUSE: falls back to OS-assigned port (port 0)
 - When Vite uses HTTPS: piggybacks on Vite's httpServer instead of creating a standalone one (shares TLS certificate)
 - Uses global variables (`__TANSTACK_DEVTOOLS_SERVER__`, etc.) to survive HMR without restarting
-- The actual port is injected into client code via `__TANSTACK_DEVTOOLS_PORT__` placeholder replacement
+- The actual port is injected into client code as `__TANSTACK_DEVTOOLS_PORT__`, imported from a virtual module
 
 **Source file:** `packages/event-bus/src/server/server.ts`
 
@@ -246,7 +246,9 @@ export default {
     devtools(), // too late -- react() already transformed JSX
   ],
 }
+```
 
+```ts
 // CORRECT
 export default {
   plugins: [devtools(), react()],
@@ -295,6 +297,8 @@ These are registered on the Vite dev server (not the event bus server):
 | `/__tsd/console-pipe/server`                | POST   | Receives server-side console entries                      |
 | `/__tsd/console-pipe/sse`                   | GET    | SSE stream for broadcasting server logs to browser        |
 
+They refuse requests from other websites with status 403, using the same `allowedHosts` and `allowedOrigins` of `eventBusConfig` as the event bus. A cross-site link to `open-source`, such as a "Go to Source" link when the app is open on `127.0.0.1` instead of `localhost`, gets a page that asks before opening the file.
+
 ## Cross-References
 
 - **devtools-app-setup** -- How to set up `<TanStackDevtools>` in your app (must be done before the Vite plugin provides value)
@@ -312,3 +316,7 @@ These are registered on the Vite dev server (not the event bus server):
 - `packages/devtools-vite/src/utils.ts` -- Middleware request handling and helpers
 - `packages/devtools-vite/src/matcher.ts` -- Picomatch/RegExp pattern matcher
 - `packages/event-bus/src/server/server.ts` -- ServerEventBus implementation (WebSocket + SSE + EADDRINUSE fallback)
+
+## References
+
+- [Full configuration options](references/vite-options.md)

@@ -7,7 +7,7 @@ metadata:
   origin: TanStack
   type: lifecycle
   library: '@tanstack/table-core'
-  library_version: '9.3.3'
+  library_version: '9.3.8'
 requires:
   - core
 sources:

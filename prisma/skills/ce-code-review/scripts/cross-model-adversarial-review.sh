@@ -25,7 +25,7 @@
 #                   but any returned review remains non-independent and cannot
 #                   promote agreement.
 #   <candidates>    comma-separated ordered provider keys to consider, e.g.
-#                   "codex,claude,grok,antigravity". The skill front-loads any
+#                   "codex,claude,antigravity,grok". The skill front-loads any
 #                   resolved preference (conversation > CE config cascade >
 #                   project-instructions-in-context); the script excludes the
 #                   host, applies the CROSS_MODEL_PEERS allowlist, and walks this
@@ -89,16 +89,20 @@ M_CODEX="gpt-6.1-terra"        # codex     (reasoning_effort=high)
 M_CODEX_FALLBACK="gpt-6.1-sol"
 CODEX_MODEL=""
 CODEX_EFFORT_DROPPED=""
-M_CLAUDE="claude-opus-5-5"     # claude    (effort=high)
+M_CLAUDE="claude-opus-5-6"     # claude    (effort=high)
+# Claude offers only the models the signed-in account and CLI list. An account
+# without Opus 5.6 falls back once to Opus 5.5 before any prompt is sent.
+M_CLAUDE_FALLBACK="claude-opus-5-5"
+CLAUDE_MODEL=""
 M_GROK="grok-4.7"              # grok CLI  (reasoning_effort=xhigh)
 # Cursor's ACP server offers one preset per model and rejects effort variants,
 # so grok-cursor runs at high/fast and composer at its fast tier.
 M_GROK_CURSOR="grok-4.7[context=256k,reasoning_effort=high,fast=true]"
 M_COMPOSER="composer-2.5[fast=true]"
-# Antigravity offers only the models the account is entitled to. Argon is
-# preferred; an account without it falls back once to Flash before any prompt.
-M_ANTIGRAVITY="gemini-4-argon"            # antigravity (thinking_level=high)
-M_ANTIGRAVITY_FALLBACK="gemini-3.8-flash"
+# Antigravity offers only the models the account is entitled to. Neon is
+# preferred; an account without it falls back once to Helium before any prompt.
+M_ANTIGRAVITY="gemini-4-neon"             # antigravity (thinking_level=high)
+M_ANTIGRAVITY_FALLBACK="gemini-helium"
 ANTIGRAVITY_MODEL=""   # set by the fallback; empty requests M_ANTIGRAVITY
 
 route_effort() {   # <route> -> requested effort: the override where the route takes one, else editorial
@@ -128,7 +132,7 @@ route_model() {   # <route> -> the M_* constant that route requests
   fi
   case "$1" in
     codex)       printf '%s' "${CODEX_MODEL:-$M_CODEX}" ;;
-    claude)      printf '%s' "$M_CLAUDE" ;;
+    claude)      printf '%s' "${CLAUDE_MODEL:-$M_CLAUDE}" ;;
     grok-cli)    printf '%s' "$M_GROK" ;;
     grok-cursor) printf '%s' "$M_GROK_CURSOR" ;;
     cursor)      printf 'auto' ;;
@@ -184,7 +188,7 @@ route_available() {
 # Every route reaches its agent through acpx, which speaks the Agent Client
 # Protocol and prints the JSON-RPC stream, so one parser covers every CLI.
 # The calling worker supplies route_available, route_model, and log.
-ACPX_VERSION="0.25.0"
+ACPX_VERSION="0.27.1"
 # 0.18.0 fixes approve-reads allowing ambiguous destructive permission requests.
 ACPX_MIN_VERSION="0.18.0"
 ACPX_UNAVAILABLE=""   # pre-egress reason; ACPX_SCOPE says whether every route shares it
@@ -457,7 +461,7 @@ acpx_antigravity_signin_reason() {
 }
 
 # Choose the single pre-egress fallback model when Antigravity reports that
-# M_ANTIGRAVITY (gemini-4-argon) is not advertised. Keeps M_ANTIGRAVITY_FALLBACK
+# M_ANTIGRAVITY (gemini-4-neon) is not advertised. Keeps M_ANTIGRAVITY_FALLBACK
 # whenever the runtime advertises it (or reports no list), and otherwise picks
 # the highest-tier advertised non-orchestrator gemini-* model.
 acpx_antigravity_fallback_model() {   # <stream-log> <preferred-fallback>
@@ -474,7 +478,7 @@ acpx_antigravity_fallback_model() {   # <stream-log> <preferred-fallback>
       ] | map(select((type == "string") and startswith("gemini-"))) | unique) as $avail |
       if ($avail | length) == 0 or ($avail | index($pref)) != null then $pref
       else
-        (["gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen"] |
+        (["gemini-4-neon", "gemini-4-carbon", "gemini-helium", "gemini-4-hydrogen"] |
           map(select(. as $m | ($avail | index($m)) != null)) | first) //
         ($avail | map(select(contains("orchestrator") | not)) | first) //
         ($avail | first) // $pref
@@ -719,7 +723,8 @@ if { [ "$HOST_HARNESS" = omp ] || [ "$HOST_HARNESS" = pi ]; } && [ "$HOST_PROVID
   # pipefail makes a jq parse failure (torn trailing line) fail the substitution; keep the family unknown then.
   if [ "$HOST_HARNESS" = omp ]; then
     # A fallback or temporary switch (the latter is undocumented by omp but present in real sessions) makes the serving model unknowable.
-    host_model=$(jq -r 'select(.type=="model_change" and ((.role // "default")=="default" or .role=="fallback" or .role=="temporary")) | if .role=="fallback" or .role=="temporary" then "" else .model // "" end' "${PI_SESSION_FILE:-/dev/null}" 2>/dev/null | tail -n 1) || host_model=
+    # A fallback entry with resolvedModelIsFallback false is not a retry: omp set that model itself, for example on returning to the configured one, so it does name the serving model.
+    host_model=$(jq -r 'select(.type=="model_change" and ((.role // "default")=="default" or .role=="fallback" or .role=="temporary")) | if (.role=="fallback" and .resolvedModelIsFallback != false) or .role=="temporary" then "" else .model // "" end' "${PI_SESSION_FILE:-/dev/null}" 2>/dev/null | tail -n 1) || host_model=
   elif [ -n "${PI_SESSION_FILE:-}" ]; then
     # Pi writes each reply with the provider and model that produced it before running the reply's tool calls.
     host_model=$(jq -r 'select(.type=="message" and .message.role=="assistant") | "\(.message.provider // "")/\(.message.model // "")"' "$PI_SESSION_FILE" 2>/dev/null | tail -n 1) || host_model=
@@ -1342,7 +1347,7 @@ run_provider() {   # <provider>
   provider_deadline=$(( $(date +%s) + HARD_SECS ))
   PRE_EGRESS=""
   attempt_route "$provider" "$primary"
-  # A configured model is exact; only the editorial Argon request falls back.
+  # A configured model is exact; only the editorial Neon request falls back.
   if [ "$primary" = antigravity ] && [ "$(route_model antigravity)" = "$M_ANTIGRAVITY" ] &&
      [ "${CROSS_MODEL_MODEL_OVERRIDE_TARGET:-}" != antigravity ]; then
     case "$PRE_EGRESS" in
@@ -1352,6 +1357,22 @@ run_provider() {   # <provider>
         if [ "$remaining" -gt 0 ]; then
           ANTIGRAVITY_MODEL="$(acpx_antigravity_fallback_model "$PEERLOG" "$M_ANTIGRAVITY_FALLBACK")"
           log "Antigravity does not offer $M_ANTIGRAVITY on this account; falling back to $ANTIGRAVITY_MODEL"
+          PRE_EGRESS=""
+          HARD_SECS="$remaining"
+          attempt_route "$provider" "$primary"
+        fi
+        ;;
+    esac
+  fi
+  # A configured model is exact; only the editorial Opus request falls back.
+  if [ "$primary" = claude ] && [ -z "$CLAUDE_MODEL" ] &&
+     [ "${CROSS_MODEL_MODEL_OVERRIDE_TARGET:-}" != claude ]; then
+    case "$PRE_EGRESS" in
+      *"did not advertise"*)
+        remaining=$(( provider_deadline - $(date +%s) ))
+        if [ "$remaining" -gt 0 ]; then
+          log "Claude does not offer $M_CLAUDE on this account; falling back to $M_CLAUDE_FALLBACK"
+          CLAUDE_MODEL="$M_CLAUDE_FALLBACK"
           PRE_EGRESS=""
           HARD_SECS="$remaining"
           attempt_route "$provider" "$primary"

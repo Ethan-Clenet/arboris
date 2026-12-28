@@ -1,14 +1,9 @@
 ---
-metadata:
-  origin: TanStack
 name: devtools-production
 description: >
   Handle devtools in production vs development. removeDevtoolsOnBuild,
   devDependency vs regular dependency, conditional imports, NoOp plugin
   variants for tree-shaking, non-Vite production exclusion patterns.
-type: lifecycle
-library: '@tanstack/devtools'
-library_version: '0.10.12'
 requires: devtools-app-setup
 sources:
   - docs/production.md
@@ -19,6 +14,11 @@ sources:
   - packages/devtools/tsup.config.ts
   - packages/devtools-utils/src/react/plugin.tsx
   - packages/devtools-utils/src/react/panel.tsx
+metadata:
+  origin: TanStack
+  type: lifecycle
+  library: '@tanstack/devtools'
+  library_version: '0.10.12'
 ---
 
 # TanStack Devtools Production Handling

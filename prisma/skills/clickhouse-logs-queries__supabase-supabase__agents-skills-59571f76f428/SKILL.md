@@ -1,6 +1,4 @@
 ---
-metadata:
-  origin: Supabase
 name: clickhouse-logs-queries
 description: >-
   Write, review, and migrate Supabase logs queries against the ClickHouse
@@ -8,6 +6,8 @@ description: >-
   Explorer", `log_attributes`, `source` filtering (`edge_logs`, `postgres_logs`,
   `auth_logs`), BigQuery `unnest(metadata)` conversion, or Studio analytics log
   SQL task — even without naming ClickHouse.
+metadata:
+  origin: Supabase
 ---
 
 # Querying Supabase logs (ClickHouse)
