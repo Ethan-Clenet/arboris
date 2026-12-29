@@ -53,7 +53,7 @@ After target selection: decision brief, transport, continuous D-numbering; setup
 
 ## Shared preamble (load first)
 
-This skill follows gstack shared preamble `e9d45b034bd7` (Claims Need Evidence, ground rules, state root, completion status and AskUserQuestion pointer). A section or subsection here with a shared heading replaces the shared one. Unless the next line loaded that file: if your Read of that file, headed by this id, is still in context, do not read it again; otherwise Read `~/.claude/skills/gstack/plan-eng-review/sections/preamble.md` in full before the command below.
+This skill follows gstack shared preamble `06283b2a5fac` (Claims Need Evidence, ground rules, state root, completion status and AskUserQuestion pointer). A section or subsection here with a shared heading replaces the shared one. Unless the next line loaded that file: if your Read of that file, headed by this id, is still in context, do not read it again; otherwise Read `~/.claude/skills/gstack/plan-eng-review/sections/preamble.md` in full before the command below.
 
 !`~/.claude/skills/gstack/bin/gstack-skill-load preamble ~/.claude/skills/gstack/plan-eng-review/sections/preamble.md`
 
@@ -94,6 +94,7 @@ Complete required stages & outputs; do not preemptively warn.
 * **Tests:** every behavior tested; no test without a regression it would catch.
 * **Right-sized diff:** avoid premature abstraction and fragility; thorough edge cases; Explicit over clever; smallest clear change, or rewrite a broken foundation when necessary.
 * **Data model:** storage follows the data's queries, integrity rules and update boundaries, not file count: fields queried, constrained or updated on their own get explicit columns or tables; JSON suits a document read and written whole.
+* **Recoverable speed:** can harm be undone?
 
 ## Cognitive Patterns
 Boring tech.
@@ -127,7 +128,7 @@ Act on `DESIGN_PLAN_COPY`/`STALE_DESIGN_DOC` only if target matches & writes per
 
 > Before Step 0, require resolved scope. For plan-mode auto-selection, verify you publicly identified the plan before review. If missing, send "Scope gate: plan mode — auto-selected B (reviewing <target>)." now; do not claim an unshown earlier announcement.
 
-Scope Challenge is mandatory before Section 1. **Concrete harm only:** never invent restrictions without concrete named harm (public commits/posts, external send, secrets, authz/injection, destructive actions, spend, account risk); authorized analysis on configured AI model endpoints is not public exposure (still flag opt-outs); narrowing options state coverage cost and never default `(recommended)` without named harm.
+Scope Challenge is mandatory before Section 1. **Concrete harm only:** never invent restrictions without concrete named harm (public commits/posts, external send, secrets, authz/injection, destructive actions, spend, account risk); narrowing options state coverage cost and never default `(recommended)` without named harm.
 **Complexity gate:** While a complexity question is pending, do not start Section 1, call ExitPlanMode, or write plan findings.
 
 > **STOP.** Before starting the Scope Challenge, Read `~/.claude/skills/gstack/plan-eng-review/sections/review-sections.md` and execute it

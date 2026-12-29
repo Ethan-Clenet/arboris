@@ -6,7 +6,7 @@ background: false
 allowed-tools: Read, Edit, Write, Bash(npx cypress --version:*), Bash(npx cypress --help:*), Grep, Glob, WebFetch
 metadata:
   origin: Cypress
-  version: 1.0.2
+  version: 1.0.3
 ---
 
 # Cypress Author

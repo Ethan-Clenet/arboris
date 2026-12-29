@@ -36,12 +36,14 @@ metadata:
 
 ### 2. 工具安装
 
+云盘查询需要 Bash 和 Python 3 标准库。使用下文和[示例](examples.md)中的脚本时，先将[云盘查询函数](reference.md#云盘查询函数)复制到脚本的 `set -e` 之后，并保持阿里云 CLI 的默认 JSON 输出。
+
 ```bash
 # 检查并安装必要工具
-yum install -y cloud-utils-growpart xfsprogs e2fsprogs btrfs-progs
+yum install -y python3 util-linux cloud-utils-growpart xfsprogs e2fsprogs btrfs-progs
 
 # 验证工具已安装
-which growpart xfs_growfs resize2fs
+which python3 findmnt growpart xfs_growfs resize2fs
 ```
 
 ### 3. 权限要求
@@ -108,22 +110,26 @@ mount | grep "on / "
 
 ### 步骤 1: 云平台扩容（使用 aliyun-ecs skill）
 
+系统盘查询要求 `Disks.Disk` 恰有一条记录。数据盘查询和扩容后复查要求指定的 `DiskId` 只匹配一条记录。`Size` 必须是同一条记录中的正整数。JSON 无效、记录不唯一或必需字段缺失时，停止并核对查询结果。
+
+当前容量达到或超过目标时，脚本跳过该盘的快照和扩容。若只需完成此前未做完的 OS 操作，请先核实云盘 ID 和容量，再继续步骤 2。
+
 ```bash
+set -e
 # 获取实例 ID 和地域（ECS 实例内）
 INSTANCE_ID=$(curl -s http://100.100.100.200/latest/meta-data/instance-id)
 REGION_ID=$(curl -s http://100.100.100.200/latest/meta-data/region-id)
+NEW_SIZE=90
+DISK_FIELDS=$(read_disk system "$INSTANCE_ID") || exit 1
+IFS=$'\t' read -r DISK_ID CURRENT_SIZE <<< "$DISK_FIELDS"
+if [ "$CURRENT_SIZE" -ge "$NEW_SIZE" ]; then
+    echo "系统盘容量已达标，跳过扩容"
+    exit 0
+fi
 
-# 查询系统盘信息
-aliyun ecs DescribeDisks \
-  --RegionId $REGION_ID \
-  --InstanceId $INSTANCE_ID \
-  --DiskType system
-
-# 执行扩容（例如：40GB → 90GB）
-aliyun ecs ResizeDisk \
-  --DiskId d-bp1234567890abcdef \
-  --NewSize 90 \
-  --RegionId $REGION_ID
+aliyun ecs ResizeDisk --DiskId "$DISK_ID" --NewSize "$NEW_SIZE" --RegionId "$REGION_ID"
+sleep 15
+verify_resize "$DISK_ID" "$NEW_SIZE" || exit 1
 ```
 
 ### 步骤 2: 操作系统内扩容
@@ -251,61 +257,69 @@ echo 1 > /sys/block/nvme0n1/device/rescan_controller
 
 ### 1. 扩容前备份
 
-```bash
-# 创建快照备份
-aliyun ecs CreateSnapshot \
-  --DiskId d-bp1234567890abcdef \
-  --SnapshotName "pre-resize-backup-$(date +%Y%m%d)"
-```
+先确认目标盘容量低于目标值，再用同一个 `DiskId` 创建快照。参见[创建快照后备份再扩容](examples.md#示例四创建快照后备份再扩容)。
 
 ### 2. 在线扩容流程
 
-```bash
-# 1. 云平台扩容
-aliyun ecs ResizeDisk --DiskId <disk-id> --NewSize <new-size> --RegionId <region>
-
-# 2. 等待云平台生效
-sleep 10
-
-# 3. 验证云平台扩容完成
-aliyun ecs DescribeDisks --RegionId <region> --DiskIds "[\"<disk-id>\"]"
-
-# 4. OS 内重新扫描
-echo 1 > /sys/block/nvme0n1/device/rescan_controller
-
-# 5. 扩容分区和文件系统
-growpart /dev/nvme0n1 3
-resize2fs /dev/nvme0n1p3  # 或 xfs_growfs /
-```
+提交扩容请求并等待云平台生效后，使用 `verify_resize "$DISK_ID" "$NEW_SIZE"` 复查原盘。只有确认容量与目标一致后，才重新扫描设备并扩展分区和文件系统。参见[完整流程](#完整流程)。
 
 ### 3. 自动化脚本
+
+以下脚本仅用于直接在分区上创建的 XFS 或 ext4 文件系统**在线扩容**。
+请先用 `findmnt --source /dev/vdb1`（替换为实际分区）核实唯一的可写挂载点。
+未挂载的 ext4 可能需要先离线检查，请勿用此脚本代替离线扩容流程。
 
 ```bash
 #!/bin/bash
 # auto-expand-disk.sh
 
-set -e
+set -euo pipefail
 
 DEVICE=$1
 PARTITION=$2
 NEW_SIZE=$3
 
-# 自动检测文件系统类型
-FS_TYPE=$(lsblk -f /dev/${DEVICE}${PARTITION} --noheadings --output FSTYPE | tr -d ' ')
+case "$DEVICE" in
+    nvme*|mmcblk*) PART_DEV="/dev/${DEVICE}p${PARTITION}" ;;
+    *) PART_DEV="/dev/${DEVICE}${PARTITION}" ;;
+esac
+
+# 自动检测并校验文件系统类型（在修改分区表前先确认支持）
+FS_TYPE=$(lsblk -f "$PART_DEV" --noheadings --output FSTYPE | tr -d ' ')
+case "$FS_TYPE" in
+    xfs|ext4) ;;
+    "")
+        echo "❌ 无法识别 $PART_DEV 的文件系统类型" >&2
+        exit 1
+        ;;
+    *)
+        echo "❌ 不支持的文件系统类型：$FS_TYPE" >&2
+        exit 1
+        ;;
+esac
+
+# 按设备筛选会漏掉覆盖该路径的其他挂载，因此还需单独核对挂载点。
+if ! MOUNTPOINT=$(findmnt --list --noheadings --output TARGET \
+    --source "$PART_DEV" --types "$FS_TYPE" --options rw) ||
+    [[ "$MOUNTPOINT" != /* || "$MOUNTPOINT" == *$'\n'* ]] ||
+    ! MOUNT_TYPES=$(findmnt -nro FSTYPE --mountpoint "$MOUNTPOINT") ||
+    [[ "$MOUNT_TYPES" != "$FS_TYPE" ]]; then
+    echo "❌ 无法确定 $PART_DEV 唯一的可写挂载点" >&2
+    exit 1
+fi
 
 # 扩容分区
-growpart /dev/$DEVICE $PARTITION
+growpart "/dev/$DEVICE" "$PARTITION"
 
 # 扩容文件系统
 if [ "$FS_TYPE" = "xfs" ]; then
-    MOUNTPOINT=$(df /dev/${DEVICE}${PARTITION} | tail -1 | awk '{print $6}')
-    xfs_growfs $MOUNTPOINT
-elif [ "$FS_TYPE" = "ext4" ]; then
-    resize2fs /dev/${DEVICE}${PARTITION}
+    xfs_growfs "$MOUNTPOINT"
+else
+    resize2fs "$PART_DEV"
 fi
 
 echo "✅ 扩容完成！"
-df -h /
+lsblk -f "$PART_DEV"
 ```
 
 ---

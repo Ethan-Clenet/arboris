@@ -6,7 +6,7 @@ background: false
 allowed-tools: Read, Grep, Glob, WebFetch
 metadata:
   origin: Cypress
-  version: 1.0.2
+  version: 1.0.3
 ---
 
 # Cypress Explain

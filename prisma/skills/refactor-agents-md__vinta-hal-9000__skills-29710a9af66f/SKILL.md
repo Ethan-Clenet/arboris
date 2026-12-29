@@ -33,7 +33,7 @@ Read both references for a shared file. Otherwise read only the relevant one.
 - [Claude Code](references/claude-code.md) covers file discovery, guides, the system-prompt probe and demotion options.
 - [Codex](references/codex.md) covers file discovery, guides and demotion options.
 
-Read the file. For a targeted edit, audit and change only lines the request adds or touches. Report unrelated findings as follow-ups.
+Read the file. For a targeted edit, audit and change only lines the request adds or touches. When you add or change a rule, take one concrete case it covers and read every other rule in the file against that case. Where another rule asks for something different there, whatever its subject, settle the two in the same edit. Report unrelated findings as follow-ups.
 
 ## Fetch the guides
 
@@ -54,7 +54,7 @@ Give every instruction in scope exactly one verdict.
 
 ## Get decisions and apply changes
 
-Honor prior approvals. Resolve conflicts by instruction priority and explicit user intent. For each unresolved conflict, offer the competing versions as choices. Get approval for remaining deletions and demotions, showing each proposed destination and each prompt-dependent deletion's per-reader probe results. Rewrites need approval only if the user requested review.
+Honor prior approvals. Resolve conflicts by instruction priority and explicit user intent. For each unresolved conflict, offer the competing versions as choices. Get approval for remaining deletions and demotions, showing each proposed destination and each prompt-dependent deletion's per-reader probe results. Rewrites need approval when the user asked for an audit or review, not when they asked for an edit.
 
 Check references before removing or moving guidance. Apply the requested changes, resolved conflicts, rewrites and approved deletions or demotions together. Update affected pointers. Verify the diff against each verdict and leave unapproved proposals untouched.
 

@@ -30,7 +30,7 @@ For a full audit, read every file in the skill directory. For a targeted edit, r
 
 ## Fetch the guides
 
-Even for a one-line edit, read the full text of each guide the references require for this task, since summaries can omit or misquote instructions. Reuse current pages already read in this conversation. Proceed once you've read every applicable guide for each reader or told the user which pages failed to load.
+Even for a one-line edit, read the full text of each guide the references require for this task, or of the sections they name, since summaries can omit or misquote instructions. Reuse current pages already read in this conversation. Proceed once you've read every applicable guide for each reader or told the user which pages failed to load.
 
 ## Audit
 
@@ -49,7 +49,7 @@ Give every item in scope exactly one verdict. Cover each frontmatter key, body i
 
 ## Get decisions and apply changes
 
-Honor prior approvals. Resolve conflicts by instruction priority and explicit user intent. For each unresolved conflict, offer the competing versions as choices. Get approval for remaining deletions and demotions, showing each proposed destination. Rewrites need approval only if the user requested review.
+Honor prior approvals. Resolve conflicts by instruction priority and explicit user intent. For each unresolved conflict, offer the competing versions as choices. Get approval for remaining deletions and demotions, showing each proposed destination. Rewrites need approval when the user asked for an audit or review, not when they asked for an edit.
 
 Check references before removing or moving guidance. Apply the requested changes, resolved conflicts, rewrites and approved deletions or demotions together. Update affected pointers. Keep the directory name and `name` field to preserve the slash command. Verify the diff against each verdict and leave unapproved proposals untouched.
 
@@ -59,7 +59,7 @@ If the description changed, name a trigger test in the final message. Use `claud
 
 ## Rewrite whole files on request
 
-When the user asks to rewrite the whole skill, or to shorten or condense it, apply the changes as a whole-file rewrite, since verdicts leave structure and wording in place.
+When the user asks to rewrite the whole skill, or to shorten or condense it, apply the changes as a whole-file rewrite, since verdicts leave structure and wording in place. The request approves cuts that drop no listed behavior; dropping a behavior still needs approval.
 
 1. **Baseline**: When the skill has eval cases, run them on the unedited skill, at least three runs per case, with `claude plugin eval` in Claude Code or the `skill-creator` skill's forward-testing in Codex.
 2. **Rewrite**: List every behavior each file asks for, with its conditions, exceptions, reasons and quoted phrases. Write the shortest file that asks for the same list: one home per behavior, sections in the order a run meets them and no closing list that restates earlier steps. Keep the description and every phrase in quotation marks word for word unless the user asked to change them, since triggering depends on that wording.

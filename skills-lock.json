@@ -5,7 +5,8 @@
       "source": "convex/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/convex/SKILL.md",
-      "computedHash": "d8d267be1af449b19eaf05a7b1716ed903e1bc4de2e67a911f67859f341c5337"
+      "commit": "d06f2e4ec07e4db6369b23977b979fcbc16eba62",
+      "computedHash": "43618b96eab07a7fa61bd3da6d26b522cc62444cfd61e52cdc3a2a0ca1a65e89"
     },
     "convex-test": {
       "source": "convex/agent-skills",
@@ -17,7 +18,8 @@
       "source": "convex/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/convex-auth/SKILL.md",
-      "computedHash": "e1b348dd4ac8fbac77a8017a97f34e674fb390e1fea4d6c084d84fb61dfe8176"
+      "commit": "d06f2e4ec07e4db6369b23977b979fcbc16eba62",
+      "computedHash": "7b28f708bdb4808e5ff9396ff379c15307663ae2315f145b76d96c7bbdb08e1f"
     },
     "convex-agent": {
       "source": "convex/agent-skills",
@@ -77,14 +79,15 @@
       "source": "neondatabase/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/neon-postgres/SKILL.md",
-      "commit": "974866428f5ac6b479f35e6e8f876a067ae991b9",
-      "computedHash": "d6193183bc71855a43719eb48fafe3970e4496faf31826708f11193663649cdf"
+      "commit": "7fe7e4b6a1f8782c4c7f479f26c61bba45707fbb",
+      "computedHash": "9b42db97ce521efb9e808e4d94bad0269243f74a2ad00a080cc403ca46abc97b"
     },
     "neon-auth": {
       "source": "neondatabase/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/neon-auth/SKILL.md",
-      "computedHash": "7b5a7e85e4b3ea7d16806e88563837405920ecd842b76808904c72b3326e93ae"
+      "commit": "7fe7e4b6a1f8782c4c7f479f26c61bba45707fbb",
+      "computedHash": "ffc9dbc0abd22d19dc677ec581c4049deb02058bb167c131afdae95f5b3e3324"
     },
     "postgres": {
       "source": "planetscale/database-skills",
@@ -126,8 +129,8 @@
       "source": "cloudflare/security-audit-skill",
       "sourceType": "github",
       "skillPath": "skills/security-audit/SKILL.md",
-      "commit": "b76cf16b6b6b9d386f37ca15dbc8b4d292c9a7f6",
-      "computedHash": "27e018d65d4b46fc9e44889c90737e4b11228ef0f6caf774aba5eae280a591a5"
+      "commit": "ff8913ca900023b4b50b7d0db54fb9c321d7d29f",
+      "computedHash": "18c14e621a544de2fd291843e2fde845e33f0fffcc6092ada6d581835285a2ea"
     },
     "ponytail": {
       "source": "DietrichGebert/ponytail",
@@ -154,8 +157,8 @@
       "source": "heydamir/unslop",
       "sourceType": "github",
       "skillPath": "skills/unslop/SKILL.md",
-      "commit": "8091f22aaf303843caf45528541f746b4767e3de",
-      "computedHash": "e35a6279d87cc941493179e1b60973166d57037facce53564248eb68a19c2ca1"
+      "commit": "86c7e48a902b3ebab404a79489efdf16ae068773",
+      "computedHash": "389e58a8e69ca9130cf2fd80ac1e3575213a81bf9e0193f8a18a682a47f3d808"
     },
     "brainstorming": {
       "source": "obra/superpowers",
@@ -273,8 +276,8 @@
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/code-review/SKILL.md",
-      "commit": "9169c92c5e536f285f006f878095963b4afc675e",
-      "computedHash": "49bdf0150b40df2287b8e88e7025c2667c549fd56b0c3c52ad1d62d8132eb24a"
+      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+      "computedHash": "497cf2ca62f63f6bbd792e220b5ee9b86f3e2618633f14ab14fddd5b48a2b437"
     },
     "codebase-design": {
       "source": "mattpocock/skills",
@@ -294,8 +297,8 @@
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
-      "commit": "9169c92c5e536f285f006f878095963b4afc675e",
-      "computedHash": "17afac6cfa152127a28be7294a4b090084a5eac0671b2de412192e0cf04554dd"
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "936e6a71cdff6ee303e1a5b4c21485b2666b293be442c21239b65f08e4989695"
     },
     "grill-with-docs": {
       "source": "mattpocock/skills",
@@ -315,15 +318,15 @@
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/implement/SKILL.md",
-      "commit": "9169c92c5e536f285f006f878095963b4afc675e",
-      "computedHash": "9a469ecf2d3954315d8ee925cdc5e6c2c043075d817acfe7ec3e095c01fe0a4b"
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "9d5bb2de4e674a72623ec74b8915a637d90421aaf7cf8a579d90d10b9282c1dc"
     },
     "improve-codebase-architecture": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
-      "commit": "9169c92c5e536f285f006f878095963b4afc675e",
-      "computedHash": "1ea1dd8dc16c1bb4896ee1232e4e9ab8fa0e7cf4d0c95344001a73a4cab229ef"
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "9e16ca4edf6e730302c7bce1dc71000966259eeed71a1d8c88655383723a36de"
     },
     "matt-pr": {
       "source": "mattpocock/skills",
@@ -385,15 +388,15 @@
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/wayfinder/SKILL.md",
-      "commit": "dc4eb4d7e5e8c7a6720fb10d7823984ad11b49bf",
-      "computedHash": "571539c18b736c2ed3b52cb50e38dd6096e622519ae7ca5aa3b4e5e4f82aa049"
+      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+      "computedHash": "0419c2e4bf6f66db745fcad2e4d47fd5392cf9acd7418b2ad2d7f8275cec98dd"
     },
     "wizard": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/wizard/SKILL.md",
-      "commit": "9169c92c5e536f285f006f878095963b4afc675e",
-      "computedHash": "0ff8174bf1c28cc057e4cd1d03c8d0600005f8841581e05517e31af4ae6859ea"
+      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+      "computedHash": "019fc4197b145d24353a1ea0e36e5faff9f520ead986bd9fd1297c1f13327626"
     },
     "git-guardrails-claude-code": {
       "source": "mattpocock/skills",
@@ -427,8 +430,8 @@
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/productivity/teach/SKILL.md",
-      "commit": "9169c92c5e536f285f006f878095963b4afc675e",
-      "computedHash": "6f507af7db1fb2e963612f0a91f7309586725ee24abd982c5878b261ee40ce19"
+      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+      "computedHash": "932ea4f6d0a37bd3a5df6cd44629ec27c00494288159bebb2f4c4b2e1f4a4ad5"
     },
     "to-questionnaire": {
       "source": "mattpocock/skills",
@@ -455,8 +458,8 @@
       "source": "Leonxlnx/taste-skill",
       "sourceType": "github",
       "skillPath": "skills/taste-skill/SKILL.md",
-      "commit": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
-      "computedHash": "a6ce0a258bfd13915c6ba6f00f990907fa879300f6c044c520db6bc607ae381c"
+      "commit": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+      "computedHash": "0a48ab218cf50d0a7bbedad88f7aae5d2804ddc372dbaab7ef4fae7874c83c2b"
     },
     "archify-review": {
       "source": "tt-a1i/archify",
@@ -469,8 +472,8 @@
       "source": "tt-a1i/archify",
       "sourceType": "github",
       "skillPath": ".agents/skills/archify-tuning/SKILL.md",
-      "commit": "6aeebd3978c23270b33016d14f48c72a313a2f04",
-      "computedHash": "9276ae515540cd96d40f1c9755e87b7f0b8d108683f61c58a51616a0eae775da"
+      "commit": "35b223035dc0f99287838ed3d51f9ac373877ffe",
+      "computedHash": "489ec041f01465ca539baa8f7078456f3406a0a2f2d1de958dd4249d2e299c20"
     },
     "simplify-codebase": {
       "source": "tt-a1i/archify",
@@ -483,36 +486,36 @@
       "source": "tt-a1i/archify",
       "sourceType": "github",
       "skillPath": ".agents/skills/test-value/SKILL.md",
-      "commit": "6aeebd3978c23270b33016d14f48c72a313a2f04",
-      "computedHash": "00edeeb80e996ab455a901f00df576b5b101b8f9b4a1ee47025c2d30b40f8c6e"
+      "commit": "35b223035dc0f99287838ed3d51f9ac373877ffe",
+      "computedHash": "95bf16f4dd23ecf27248a923b95a02bd28b14997b52b69ab8995b15bdbbc39bd"
     },
     "archify-pr": {
       "source": "tt-a1i/archify",
       "sourceType": "github",
       "skillPath": "archify-pr/SKILL.md",
-      "commit": "3383334ae2d443457af080e4f611e94c26cf12a6",
-      "computedHash": "4d246612e6812e11a3df31439bd4d8992e9fad8f0e730012815d784e0b26198f"
+      "commit": "4bf3d33a43a7f95e8c0af6c6194eafda4fcc8c87",
+      "computedHash": "29df6a630d81a0fcc2727e798d2254ff25cd2a5a75f0b75e62aebf7139c4faa2"
     },
     "archify": {
       "source": "tt-a1i/archify",
       "sourceType": "github",
       "skillPath": "archify/SKILL.md",
-      "commit": "6aeebd3978c23270b33016d14f48c72a313a2f04",
-      "computedHash": "e0d546b36dd9b2062a1e81bfcd56141d1a2cd2c3ca9a846a4196620ebcd356c2"
+      "commit": "4bf3d33a43a7f95e8c0af6c6194eafda4fcc8c87",
+      "computedHash": "1381820f4bf779b3303297dfe96b941f22ca1bc7894df29f697dbd747eebffdf"
     },
     "last30days": {
       "source": "mvanhorn/last30days-skill",
       "sourceType": "github",
       "skillPath": "skills/last30days/SKILL.md",
-      "commit": "2f6d2437a734eb96b99efe5e6f6ae3c86ac461f7",
-      "computedHash": "a64494ac181e9c282dd52a29bb49200017f943ecd2c6cce9e349b0591036e118"
+      "commit": "d95277f2d684b4004383158cd71772e82dfd5cdb",
+      "computedHash": "1e1217878762bc067c2c3b641560b9d79dfbd434fb345ab7330a8a26259b7e29"
     },
     "diagram-design": {
       "source": "cathrynlavery/diagram-design",
       "sourceType": "github",
       "skillPath": "skills/diagram-design/SKILL.md",
-      "commit": "049fc8b58d4063bf6727c540805edfcf9fe1ad44",
-      "computedHash": "ae1afd9282fb41fd04450d629314754d0ece4a9d9e49e0ef160b702fe14e403a"
+      "commit": "987b52658a9dd4f1677a9fdd44c26c41d259bda4",
+      "computedHash": "abdb2839da1ec330e93006831b43f5b0ff811bd7563c5aa0a8cfbe9e65c7edcf"
     },
     "hallmark": {
       "source": "Nutlope/hallmark",
@@ -525,15 +528,15 @@
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/accessibility-engineering/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "70c41d7cfc2ed0a9f4fd9e9967429650527632f1ae9bc2fd0cb2c697b109ba08"
+      "commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
+      "computedHash": "28739acc1ffb5cb8b20451979a8b7de38af5c8487aa3ee6d9a0f1b350495f3da"
     },
     "api-and-interface-design": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/api-and-interface-design/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "011764b245907c973f9f06f51c2efe7900456a0c77c2ba4a1243f8621c9811cd"
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "b4b9a5ec00a16ec70f9c7c5deebf044dc3b30a3d41a8e3fec54abc52cea40dfc"
     },
     "browser-testing-with-devtools": {
       "source": "addyosmani/agent-skills",
@@ -546,15 +549,15 @@
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/ci-cd-and-automation/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "36f82c5b15e0bcf477ea1995772233dd18c9da83908a9e8c9f603e2de07fc96a"
+      "commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
+      "computedHash": "43f3a5ebed3559d94d39be1989b29150b7b320afa1633dacc99914ffc4b400a0"
     },
     "code-review-and-quality": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/code-review-and-quality/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "ac3834ba144d49f34c451474718d7960d1c4aca1bc8660b542f21ba6ea19ac9d"
+      "commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
+      "computedHash": "e53f05c9e33823aab88fe39f5d86d4e07ab17e8ef4067d432aef1c3647208ba8"
     },
     "code-simplification": {
       "source": "addyosmani/agent-skills",
@@ -567,8 +570,8 @@
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/constraint-driven-development/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "4285270db7e5970a4023c81797e002e838a73a4bc184c403f981e06c6dc2721f"
+      "commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
+      "computedHash": "922afc077f8b26946028468346b6690554c35f91832fd81ddff383b3069e5b97"
     },
     "context-engineering": {
       "source": "addyosmani/agent-skills",
@@ -588,8 +591,8 @@
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/deprecation-and-migration/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "5045ec0c6160c413138e1b051975e233ad6d8b68ebac9fbcc8bfbeafae22132d"
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "ccd933632f0252d0e4c66e8646650ea3f44bc200662cab874db615a965b1afb1"
     },
     "documentation-and-adrs": {
       "source": "addyosmani/agent-skills",
@@ -609,8 +612,8 @@
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/frontend-ui-engineering/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "80c7e56ae092998d506fa987aaf8be0c1d5edf8c8b287dc387dd41c8479cc028"
+      "commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
+      "computedHash": "7e1d08ee249321b9900961028466c9780242d5bfe97fa8e712224307c8389f9b"
     },
     "git-workflow-and-versioning": {
       "source": "addyosmani/agent-skills",
@@ -651,8 +654,8 @@
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/performance-optimization/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "b62cd4ebaf55e203e0b90a1cd25c2ae79b5dfcbc1de63b5650069d1ef798dc5c"
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "0905fafcce805aa1ed2d8c385d8b9f2cb9554e7021cd0bb1030f0bb6ca5c71fe"
     },
     "planning-and-task-breakdown": {
       "source": "addyosmani/agent-skills",
@@ -665,15 +668,15 @@
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/security-and-hardening/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "2c0371ab899eba946adc9517bef08d119545c4fbb77b49ecf60ca89a516526cd"
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "b69442de739ff3e35e17f6b1c06c037edcf756f5107c17b9008423e51adc5a4b"
     },
     "shipping-and-launch": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/shipping-and-launch/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "357f5c172c60ee939aabe101457672c58884cb5e045c2a0fd465cd9a78e387bb"
+      "commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
+      "computedHash": "bc51bd5d2e1e11729c85d359eb898f717d375818aee8ea7b864f32923b4b50c0"
     },
     "source-driven-development": {
       "source": "addyosmani/agent-skills",
@@ -686,15 +689,15 @@
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/spec-driven-development/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "ca0e140f521023e14cdc58d2c2a4151a069dacc791cf1a4539d6748b47c3e609"
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "a68f92c3819d950f5be80377f0add6478961f69489e3c2895c16cf9a64806f83"
     },
     "addy-tdd": {
       "source": "addyosmani/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/test-driven-development/SKILL.md",
-      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
-      "computedHash": "9b8f5e9544c0f2748efa2d4610b787ec27f7c0c5c71647c593ddadf8acb9e890"
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "1e1c0da0276167be9f9ab46643f7aba10171c0be821a6b9385fedfd063a2e986"
     },
     "using-agent-skills": {
       "source": "addyosmani/agent-skills",
@@ -707,8 +710,8 @@
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/animate-expo/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "bb28153ed3d8d13bd1b80aa3eed93eedb94b941747d46ce4ff3687eb620b67f0"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "94344cc3fa97626c22f988e4967a2e2f5e5820c51aaf52f6b3cc70daa140802d"
     },
     "animate": {
       "source": "emilkowalski/skills",
@@ -728,22 +731,22 @@
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/animation-vocabulary/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "7e93d02d3e0927019cf0743c9a84976a7cffbb5c58ba3535dabf4f685cd03a67"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "de6f86a37bff00c8d4fba530c4f40397510e5d4b820eb0cbf554358b3a72e981"
     },
     "apple-design": {
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/apple-design/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "1d2b54bc8179e724dd8b95195938b6b95623515276001337f1430d32982bcc73"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "b25601a7da2d6131f2681846f8e77b15b3316cdb97f40332724f8191853a2f00"
     },
     "ask-emil": {
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/ask-emil/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "8eff9210ce0a1b2b8d535a2e6e51e464d14bc9e5ced61e953e638ab0af0bebc0"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "96b4c15ff9d71c6f008429716157fd8dd0c8d839c38000440770716e4bf8c9f5"
     },
     "ask-sonner": {
       "source": "emilkowalski/skills",
@@ -756,22 +759,22 @@
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/break-ui/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "0e40ed9ac1a80edbe6177900c46c2f62cdc2d1a9006cd3bf15efcb628c090e19"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "b84303cb06b5e65e580c3474fdd27ef48662d327f6c920d5771c55cdf0d53ab9"
     },
     "choreograph": {
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/choreograph/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "60ea99c0b43af11ad477f0eb627d83dca434d303b7c6a8f94971e118bb10caaa"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "ec2cf04f278e8375b7ccea7be6e992f12f7ed45c9e2ef025fb0356b0c0d7616a"
     },
     "emil-design-eng": {
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/emil-design-eng/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "9af3b48c6b88bc950c2323d9873d4894fc158512c306e839fb0ef425446b2287"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "aca11b5a969d5af5081ec1fb1062927bc0f18c5d48bfde6caf82d8fcaf22d2e2"
     },
     "find-animation-opportunities": {
       "source": "emilkowalski/skills",
@@ -784,22 +787,22 @@
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/fix-layout-shift/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "193de70dae3d89e2e68dba138b2472ee45f49a0caf2160aa7aaed90f35b5a72f"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "d254e6eaf03a373ba903081db37a770e11417d5b4ca06f98ad5a48f5e1860cab"
     },
     "gestures": {
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/gestures/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "2246695ee29fa53df331172405d8d89d94d484f72e813d0537d91e5b07965eb9"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "065845f35334f7ab2cbaf7c0005e6f9dd47a9de9c31e6b629ac7bbf6980ba7ef"
     },
     "improve-animations": {
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/improve-animations/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "1d9f7880fbf683b6f0e440dec1d51614d91ee18bd4df5c060ec685322401fc72"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "9e7cc74b9e9692b9fc2b192390d7373b95e8e6a0843d011b0bc4c16f638fc41f"
     },
     "interrupt-ui": {
       "source": "emilkowalski/skills",
@@ -819,8 +822,8 @@
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/mobile-native/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "b0b2f6870ea82a5d9aebddaee6954ff588eddb491c88394ce65898930cca3f62"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "5b530151c78fdefa4a3f56e8926d93c7797c11d014a4ecaa9c1e45e1a24a787b"
     },
     "pick-ui-library": {
       "source": "emilkowalski/skills",
@@ -833,8 +836,8 @@
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/prototype/SKILL.md",
-      "commit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "computedHash": "d0a674dd4b7e5e93d219f1c1c50718628dc113d985369908665c06f8614c8a31"
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "59c2c4e7260aa55ebd306cc137822722db3863aee2af42d959ba0911e4d339d9"
     },
     "remove-animations": {
       "source": "emilkowalski/skills",
@@ -861,64 +864,64 @@
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "autoplan/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "5873b31e7cae1799f5f359b622582c916e36ca8af8dd4ae15fc3a1b8e5b3e378"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "5023080f490b67a82b993c1dfc86c7f23c730b1e3fcc95cc477c70e642182e91"
     },
     "benchmark-models": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "benchmark-models/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "5356970bc19b550babfbaf4c1acd3740f45f7d00cf3e92d59912dcc41f1b265f"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "da53db8184d95403d02218578f9ed4b1c29e1b984a8cd9c03f16f501f4189eef"
     },
     "gstack-benchmark": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "benchmark/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "074b91d3b2418320b01585a9c072d6c0d609109a0947053feea05ae5933e9f08"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "a55fbaaed128e9619b43106a3791e1a9fa16a81ee87c2b1c0ee3d4b2ba3023c3"
     },
     "build-check": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "build-check/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "2affe966e7aef96c24df070956e78138e556ff016d151007d259f664a71bd299"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "6868bed4ee9d4277fcd0b858161d88a7284103f5b7c90cf4a5912457b30df36f"
     },
     "gstack-canary": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "canary/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "38e12247b762c208c70d8a74bdd131a7a40b5dc82d59b6f9175ef48ca7bd941e"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "f21da5aa1bcca78d7a871edfb95cee40170c0f16aedf354e5d07d58bc7a0dfe3"
     },
     "gstack-captain": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "captain/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "a86131f50457e34f644b0a949e2271ab528596f9068755ef3cb1b30e18776241"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "929951f40478779f9ae5ff94a4bd24e0cd77c5249345156b7f79422bb5c4f9ed"
     },
     "gstack-careful": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "careful/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "c2724212026173ab0b766c4929ae10fff2e8aaa0057c57ce164553b795e9898e"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "70fc8f24a5e9c988bfff4de6df17cfee61de0e0201ada2b2c342af3aec1668e9"
     },
     "ci-audit": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "ci-audit/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "0b431d605bccad0d95a8c1831229c5b901a2de00e752bbd027ef15d4ed9169f8"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "1fdc9686f8fc2119106f0d73b09506d0509bb0d45d234728c598732f630bc896"
     },
     "gstack-codex": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "codex/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "b04b360472c8ed425c02e5807d38bb4c534961d1c2b2a255b1aa2a72e5c2e3f2"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "658ff33f7d16178dd72d9146297dee9582bba0c73216f5a66d02b2467788499e"
     },
     "context-restore": {
       "source": "garrytan/gstack",
@@ -938,43 +941,43 @@
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "design-consultation/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "3dd20825d6d308047a8f79a188660b113476d6ebfe24e9b44b9fa2718d1abc23"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "f9eb19d66c6c6c213e8451b8cfd2e5c7117817e47d453025b7dab1611489b73e"
     },
     "design-html": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "design-html/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "27433e4b85b8acfe319c946d6fe56c24de2a9ad3020ab05c1780a8bbfc9a66e5"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "aa9571175f7f9c7e822962bd423cb11f2a8319f3b0dcffb963e62aae4124f953"
     },
     "design-motion": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "design-motion/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "decd91028553ddc40b70c99dd5b77308f338f9fb247ea70d094172d15720f016"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "e96dfaadbfaa92e2e495460b47d613d5dce5ee661ad34eda82664138c2f18931"
     },
     "design-review": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "design-review/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "b0f90028ff6471722a27a845f6cd6cc8c3c32bc6a0895dfbba908ecbfe84c686"
+      "commit": "0a889eec24993592eebd393181da1857f6fb928b",
+      "computedHash": "e393cc4fa388f46332929ea2dac22216186351381284c029bf780bf61000f3fa"
     },
     "design-shotgun": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "design-shotgun/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "a600b20622e91c5a05e1917b3af6b486b822a7d8d1dae277ffac79d9f255d1f6"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "c952c862896b7a67e3f1e2991867c290f88ce91cde1d4d130902c875b77bb1bf"
     },
     "design-taste": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "design-taste/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "25ea0872884c79791efcbad2e6618e52b4b8911bbb5925d8ac107e0e17a9da14"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "ee08c55b7261864e8a0e7b7099bfee067b592cbdbbeb18629c50b7ea2f273b8b"
     },
     "deslop-shared-libs": {
       "source": "garrytan/gstack",
@@ -987,260 +990,260 @@
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "devex-review/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "004225886a8d47d98973ce29973dad23fe641d0af2884f931c9e4c5adc9762a3"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "064e719befd35d33bd60f288743d1de645c70db814978460a65d9aca62ba1ace"
     },
     "gstack-diagram": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "diagram/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "741cd88a17cd31063818670ebcdb3689e56a57d78db1bdb82d3a6e52e0cfbf48"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "32a28c741668cd2fa74ccf78d44be0e9ef24d1d92131d804585abf5d6bda0ac1"
     },
     "document-generate": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "document-generate/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "ff4e018a24c28a2bab557536bcbe33bd5a485b43b536cb6c584bab74c82011a0"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "6ebcf3240b6c6e2e915f6706c22148c3cd328e6a4c5794eb95e90556cb497f41"
     },
     "document-release": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "document-release/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "9bca7d06d41bf56d1a5fd6bbc9bcab506e03b2bfcd1d6681dfe8ccf2faa7c229"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "51d363d5979a97c9d681ae8149ef35c5387875da081b272657af15254eb1f6ed"
     },
     "eval-plan": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "eval-plan/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "e76cb08483965baf719fa5013dcf8babb7743ad0dbab35286e970836163ed29c"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "8b55aa8b1037d22c0126134c6dad958484a894929d1345c034a913bf1fe3e3aa"
     },
     "gstack-freeze": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "freeze/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "ea022fbaf379160a3305ab6969d4d704e6d7dc46ceb3f98c1bc26fadb46be502"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "ac61812b2f76d2563158967c84131e1c0261d26267ca6c7eed9e2c25d3029320"
     },
     "gstack-guard": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "guard/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "78a0009d41f87cfdbba4a09de8e19c1456836e01d05cbd263282d2ec5f256b7b"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "16b71ffab96b3211e41858947060e8bfaca30c3035ec8587a80dc2c17c8df658"
     },
     "gstack-health": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "health/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "39d7d906c2f7552b11a11c9d6c05cd389ad12c7b26b09e45b9f979a5e0d0570b"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "ae3ee52f440af61f3e50acccf030865adc322aac5f46c784dc2ef92743d3c9b6"
     },
     "ios-clean": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "ios-clean/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "d791ec29de3c01de33500df68b9a0c62e4ee010e2265c432d85e1fea9bc0e235"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "4023df74311ac523c1985243159ce69fbdcccd2250e95e94371cdd393c96e31e"
     },
     "ios-design-review": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "ios-design-review/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "ce17656e49490dd371b4c50c33e69e3b73613d4bb8a552a2450be2b2b6bc1464"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "ce9855e305200727089a4b2fe3734430a7389c6d533b12da29dc33c2c2f1a1b2"
     },
     "ios-fix": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "ios-fix/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "fd5df0cfed40d83dd88f95dbf286ec9b3267a44a688db7e38b0b16f9dafdbaae"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "2e43e37ed5fdec4020f6772dcb8feb9fdf73dc6d9a25a7f536b2f7313f96abb3"
     },
     "ios-qa": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "ios-qa/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "856ec03d70d3f3640c741cadb210f2b8a35e5758ecdb86ba9c93d76a9436928f"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "6def6755729c32265c5746869acfe11d85a404f039471fc391c077e61841eb25"
     },
     "ios-sync": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "ios-sync/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "2f9a290efca334c2f41dd4595decefdac016eb61243bc8f8e0e6e0e9e1cb11a4"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "2a20503379f2e3bac14aaefd467af78eb7fa5604c616861e1b0f4a5014d73cea"
     },
     "land-and-deploy": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "land-and-deploy/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "b40ddd5c04c0771404fc0701a19da8aba07eeeb760f10cbff37c84ce67b9e3b0"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "a6373352185206dfffdd2ca10232246b9b4c24f6498e11e807d34e26e2046e83"
     },
     "landing-report": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "landing-report/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "833f8bcce07a665914afbfbce5a7a3c2345dab995ac5dd672869d49203c5a545"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "affbe1458e454dd6adcacafdac333e6435aab33ef11b822a0f34e25803ca6fd2"
     },
     "gstack-learn": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "learn/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "49d4ee73a27b7c4901d308a71d3443366d0bd7bd59e53e8b30fca664aaadf3cf"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "47750f0089ff2a3de008165e11d1cb69b7b224f47709ac6f84d2ca644c1f9d9a"
     },
     "make-pdf": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "make-pdf/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "2fd7971b27a10cb6421709156e0f9c20af5fef0b70144e449b0cf27f7279e233"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "2e8f5517a91d26d643a2a9fd20b2d25bcb8c9f1bbec155a6b58d3e7dd085a77b"
     },
     "gstack-modernize": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "modernize/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "af9c0ae53824fc0fa643c6f0196fe5b6c521f21d348ba3dd423f4a0276d8972c"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "0114d44eda3ad17331e8430b2c7911e40a269a8205dd0e69e708c198cb03b557"
     },
     "gstack-pair-agent": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "pair-agent/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "0f074cc49d7a76f85a5da972978675c4f3011d3a861aed2c588626bea6a386b7"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "c39cd5452317d1e42b113d26268dceba5dcdbe375e0e2c8beca42cf30f26879f"
     },
     "plan-ceo-review": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "plan-ceo-review/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "b9400b8589e32cc7ac541ded4c4ad9bca9af8f867591c374c72b291a66dcffe4"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "ad92a0ba1492be50c81f06d4bb8bb1dfb2ed52396a4523a4cd143fe2f48e1f98"
     },
     "plan-design-review": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "plan-design-review/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "f8eb1d733e4fe81cbe1ce5596532d0b634b9701db52476ac718cec242060c924"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "a658739eabd976e38d0fe6184f21a63091248820ef21eae30a8a5d11c4ca23f4"
     },
     "plan-devex-review": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "plan-devex-review/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "4251cc7b1bc39e200e3b49f18cdc2aec48ba86089b347e1ff6538da27191b6c8"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "7e75b8d5fd51ce176c17a74da9838a17eef7cdf9ed508ae7d089becdd11967ab"
     },
     "plan-eng-review": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "plan-eng-review/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "cab6a4515b568d8ddd527d4f4bdaa7b3ffc820f5ac11f080b1b7f7acdc5a9fd6"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "48ba7103363b76ec5167cd7c94b21bb8d8232909f7ca966502dee9b43dc6a448"
     },
     "plan-tune": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "plan-tune/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "48a0685ac164d185532eaea0eb7988403be60c0e95f83e82fd107de93e167655"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "d61a0a77e61754d79c46b276ad94d2645638bbbe7cbcfe66fe6c1aaeabbe5356"
     },
     "gstack-port": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "port/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "bf141082274b1f5b21388f4f6b3d71439c428764adb54171b2350870d932b93e"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "1127ab7524b04e4290b12fa3e85e4043bf889273af2fc54da2f5fceea0fe9942"
     },
     "qa-only": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "qa-only/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "ee4ba7bdfb5f743026d62c833387bf7fc8d03e233f8e57d035928eb550c09306"
+      "commit": "0a889eec24993592eebd393181da1857f6fb928b",
+      "computedHash": "f60c3d74590d923f750fbde18d891b6915dd682a1b181de6edbd92400907034d"
     },
     "gstack-qa": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "qa/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "f6ff745ac97fdf21e5bbbb3d40c291a353d0386fb3b6727da7d4f5c1b67f14ba"
+      "commit": "0a889eec24993592eebd393181da1857f6fb928b",
+      "computedHash": "c04755c8364c8df767b7782209052060a2a19bf6954eb7d83444a8726033511f"
     },
     "gstack-retro": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "retro/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "bf2976f3c76a0123fda56d8f5afe94b1b653cfcca501d97777bf828e69ab3ad1"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "d3f9c87537b0b7b526dc1c969e0b8b21e0e4006ccf516d46127787b2d06facd7"
     },
     "gstack-review": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "review/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "a6e1774ff01be1e74bb2a8f6fb6453afd836506d1048f80d4bc8b6e6f454bd60"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "ee94ecd9fbb1a186003ba0f105fd4573f479c6b237e4f827deba128e46a21102"
     },
     "runaway-stopper": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "runaway-stopper/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "73943bb328a960ec31cfc8588f049c9e199f84c62bc7793ee2e1a5c6ba1b349c"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "493af0be7da45e605bd4a9d1b7868e1593f9ba4701c6f7f4cb6093907587fffd"
     },
     "setup-deploy": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "setup-deploy/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "c1be7ed14825a8336865e1192f95222a2ab43cd759b6e3d00a5fc893968178b1"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "f486a712d7e1d1af8a267e1411f0c13e5e2a8b763d3a03cf77d867b966e360a7"
     },
     "gstack-ship": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "ship/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "ea25e1036722509a50d522de984d4177fb0b328a05dc7cf67543bb8a117f7f74"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "265d91e3e8951cf6088d326e937ee713dbbdc3342f40c76212314e3c6d09e2ed"
     },
     "gstack-skillify": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "skillify/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "55e98e27ab466e182b9c944690f527bc6f3012c3940249a8e308a43716f99a2e"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "8a50947d93145aba71bfd1946fd779260220d3302c8de1ddc49347dcdf8fc0d1"
     },
     "gstack-spec": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "spec/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "bd206829a8f30cb4127feadb6a346bcb49f17e5d8bb84e82d4daea244c44c015"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "a37c26a9af8a9a9dd65c2f312298b445615aac72b3d10c67a30b03c4963c90e6"
     },
     "test-audit": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "test-audit/SKILL.md",
-      "commit": "48c50b7acc02a3e524ba11b6b1266d9809290f34",
-      "computedHash": "70668a2205ffca74dce3de6cf12bfb2158fa595366e94d916341360fae11ec2e"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "f96e8a26c7fee00e050e78faef513ee7e523a40f4e52f871f243f24ae04a449b"
     },
     "unfreeze": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "unfreeze/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "68cb1215705d7cd94b453b0956a31e7cdf2e19f3703f118c26e2ad1f60e2e3ef"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "d957065bfcb441e810af01792f0441a262e45f0c314ceb66f5e53bf8c1201822"
     },
     "gstack-write-skill": {
       "source": "garrytan/gstack",
       "sourceType": "github",
       "skillPath": "write-skill/SKILL.md",
-      "commit": "70deca5ff5929ec98c04794db74eb90eb9566621",
-      "computedHash": "64ecf2ec2740fd99cb7e5ad6d4f75d57546820c1d9b730f2f49988a6a9db41e7"
+      "commit": "09b19ebef0fdc27fa24251459a1b30035416491e",
+      "computedHash": "661635c11f9f775806270d23b2675e33150157ce971a5ad5ce950418de26c0d6"
     },
     "agentic-actions-auditor": {
       "source": "trailofbits/skills",
@@ -1904,15 +1907,15 @@
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/ads/SKILL.md",
-      "commit": "64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1",
-      "computedHash": "b73e15fd191480e98becca7b4cab493e8c1cf3d14af918b5afbf9daf2c7258d3"
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "763397ab099eba6356c2767b0ca1dae684d3988accabf3cc42cdebd4df9fbf9d"
     },
     "mkt-ai-seo": {
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/ai-seo/SKILL.md",
-      "commit": "64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1",
-      "computedHash": "ab81ef2424210a3dc24e18b46254609af136f32cae3c281afb3c1eec7e4861f3"
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "0bb7efde7a38aa5ce557fab0410493dbcf467b4eba3433f9579d5866f82e0180"
     },
     "mkt-analytics": {
       "source": "coreyhaines31/marketingskills",
@@ -1939,8 +1942,8 @@
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/churn-prevention/SKILL.md",
-      "commit": "64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1",
-      "computedHash": "1593a80fa2c3400f346009b0312741190fc3c601d65ec34189034841e2af7a33"
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "3adb959be06abfbb0a85eb9d60bcaf08a47640e6e2362a3792020ed732cb3f66"
     },
     "co-marketing": {
       "source": "coreyhaines31/marketingskills",
@@ -1953,8 +1956,8 @@
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/cold-email/SKILL.md",
-      "commit": "64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1",
-      "computedHash": "8be5f0668d74263b30d7ff0d564169b1f1ffe68dedec5fa7ab99f1969fdcdb12"
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "computedHash": "a5eaea39e0f15fad6a73c143264ab73f5138e2eae559a909da711f109bf25c6f"
     },
     "community-marketing": {
       "source": "coreyhaines31/marketingskills",
@@ -1974,8 +1977,8 @@
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/competitors/SKILL.md",
-      "commit": "b985a4d730746020a35e0cc5b40b41ce09b296d4",
-      "computedHash": "5caf990d855da14688080bbab4f0fcfbce7a8af8f378afd6d13465915397ccec"
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "c38d2c33b7f2b96d64f71690688fdc4f346507a95574518842ea8d288d05e143"
     },
     "content-strategy": {
       "source": "coreyhaines31/marketingskills",
@@ -1995,8 +1998,8 @@
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/copy-editing/SKILL.md",
-      "commit": "b985a4d730746020a35e0cc5b40b41ce09b296d4",
-      "computedHash": "1969ee8f26ed925750c83cb0259593c9d7de4d52f3e609334ba5bc76940e1a48"
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "d1dd0d34516ba05460c76346658e19fbbcc8d7848ce37f408198527171f6e4b0"
     },
     "copywriting": {
       "source": "coreyhaines31/marketingskills",
@@ -2023,8 +2026,8 @@
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/directory-submissions/SKILL.md",
-      "commit": "64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1",
-      "computedHash": "c4f81f192854a40bd012f0db38ff2a92a98d1b4a84297aa2173aabd252f122af"
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "a50dc88cfff9a2425893a11f7db394a1493b26592e8cd2382f2cc2bb3f464d76"
     },
     "mkt-emails": {
       "source": "coreyhaines31/marketingskills",
@@ -2037,8 +2040,8 @@
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/events/SKILL.md",
-      "commit": "64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1",
-      "computedHash": "9d71fe8bdddb1f967694e97c3e41b8e825953acba1712387ea248c62408eb50c"
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "b7f5dc6a754dcf76a2e922b2f5575875fa518fc59305a527dd562e913f9b2e54"
     },
     "free-tools": {
       "source": "coreyhaines31/marketingskills",
@@ -2170,8 +2173,8 @@
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/prospecting/SKILL.md",
-      "commit": "64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1",
-      "computedHash": "4d5677c08ae4f8108532e1eda7ca9ef343c6d2dc680c5c2d6c73db9425d5b252"
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "computedHash": "7a1f309e4fbe1781a0a322de9a86deef7cbe45b34d7736c54dc7bb7cfba3cce8"
     },
     "public-relations": {
       "source": "coreyhaines31/marketingskills",
@@ -2205,8 +2208,8 @@
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/sales-enablement/SKILL.md",
-      "commit": "b985a4d730746020a35e0cc5b40b41ce09b296d4",
-      "computedHash": "076b181ee29c54337d889acbb3f52b850e4b98acc612de8605fa7a7f3c1c2b6f"
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "612c0a9ae335c921ca1cc2dfdf9e53eef5ccf5a1b5110df620079d34474c8760"
     },
     "mkt-schema": {
       "source": "coreyhaines31/marketingskills",
@@ -2275,36 +2278,36 @@
       "source": "obsidianmd/obsidian-skills",
       "sourceType": "github",
       "skillPath": "plugins/obsidian/skills/knap/SKILL.md",
-      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
-      "computedHash": "8bc3ca0d6a15ef7f515d309a21481c1285210beaa4991dffa11ce3d102e6a1fe"
+      "commit": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
+      "computedHash": "7fdbc1e81ae3bab997aab6db3090f80371ddcc789070fe97a2dcb2a4b2dd8292"
     },
     "obsidian-bases": {
       "source": "obsidianmd/obsidian-skills",
       "sourceType": "github",
       "skillPath": "plugins/obsidian/skills/obsidian-bases/SKILL.md",
-      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
-      "computedHash": "ec01a7bd7c36d65656b13ba073330b09f21560621b397acf35fb1e97117aadc8"
+      "commit": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
+      "computedHash": "3a5f9b86a1e85a40badc2852d48fd0402c647f372272cbc2bd6032bfc7d558cf"
     },
     "obsidian-cli": {
       "source": "obsidianmd/obsidian-skills",
       "sourceType": "github",
       "skillPath": "plugins/obsidian/skills/obsidian-cli/SKILL.md",
-      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
-      "computedHash": "678dbba676d329626f2b04f19a7042cff88cc85f9e35e2d4e0cfe86393f7e5e1"
+      "commit": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
+      "computedHash": "6eb540992b41ad2053d37d213c586e0e225b3afc8545b2296b703045ebed1fc8"
     },
     "obsidian-headless": {
       "source": "obsidianmd/obsidian-skills",
       "sourceType": "github",
       "skillPath": "plugins/obsidian/skills/obsidian-headless/SKILL.md",
-      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
-      "computedHash": "ac01fd36ea5e42d52dd745d1c38edbe98c0007d2944f014379cf7af374bca5cd"
+      "commit": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
+      "computedHash": "0539dad981f20208cc2f8a8d853dd20342fd8f17ef3b8485691e336fdce038c7"
     },
     "obsidian-markdown": {
       "source": "obsidianmd/obsidian-skills",
       "sourceType": "github",
       "skillPath": "plugins/obsidian/skills/obsidian-markdown/SKILL.md",
-      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
-      "computedHash": "8d227293a03424be36e94f19137386f994247562db955be7f7f44e272e20c348"
+      "commit": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
+      "computedHash": "775422ae2f5137f1b038c894b934ca8986b3fa4f969551f7c1200ada9843a513"
     },
     "expo-mascot": {
       "source": "expo/skills",
@@ -2317,8 +2320,8 @@
       "source": "expo/skills",
       "sourceType": "github",
       "skillPath": "plugins/expo-experiments/skills/expo-migrate-module/SKILL.md",
-      "commit": "d7589dd9875ad491421babcd1cc530a330cee9d4",
-      "computedHash": "7dbc6335777e9af453a19cb4bea78ab116b90775da156f26886fe22d167f59f7"
+      "commit": "759923e0f388dbdab41d014a47fbf87a74bf6621",
+      "computedHash": "37a8462d807f013f3a64462c5a1e7582a30afa0dbc3439371c976e8989ec9abd"
     },
     "eas-app-stores": {
       "source": "expo/skills",
@@ -2485,50 +2488,50 @@
       "source": "EveryInc/compound-engineering-plugin",
       "sourceType": "github",
       "skillPath": "skills/ce-brainstorm/SKILL.md",
-      "commit": "ae7c28d916447db080e7ad173e8a5778ac4eb39a",
-      "computedHash": "4f349303ae501a40e8ba2dc5c919a8b56214c2592f0b9365ff4d05fbd9baf54c"
+      "commit": "968d5ad445a5f8d4844f3174a0834606cf334373",
+      "computedHash": "3ff770d037f4509826d81c8f37e15faaa94b2ae24109b3d348150a9383809521"
     },
     "ce-code-review": {
       "source": "EveryInc/compound-engineering-plugin",
       "sourceType": "github",
       "skillPath": "skills/ce-code-review/SKILL.md",
-      "commit": "b2fe66d39290a23108a24b97ade6bfbfd746fce7",
-      "computedHash": "0ff7cec7ece1d4493d7412a843c68c890e7fc1ff7efe18a1d72fca6b230e0de2"
+      "commit": "968d5ad445a5f8d4844f3174a0834606cf334373",
+      "computedHash": "b8b4f2b50e15261f88ef95fdd0a27753f576f78418cad4d5d1760d142b5ffddf"
     },
     "ce-compound": {
       "source": "EveryInc/compound-engineering-plugin",
       "sourceType": "github",
       "skillPath": "skills/ce-compound/SKILL.md",
-      "commit": "b2fe66d39290a23108a24b97ade6bfbfd746fce7",
-      "computedHash": "2cd52aa9e949327b961f2cb9b4b2c3acc2057e38f748eda943c788f90cc47fdf"
+      "commit": "968d5ad445a5f8d4844f3174a0834606cf334373",
+      "computedHash": "9f12b9f6cae9c7159343b455b1079d9ef3a6061effc321be42af5a652c6884f1"
     },
     "ce-debug": {
       "source": "EveryInc/compound-engineering-plugin",
       "sourceType": "github",
       "skillPath": "skills/ce-debug/SKILL.md",
-      "commit": "ae7c28d916447db080e7ad173e8a5778ac4eb39a",
-      "computedHash": "88012b16bc8a5055a0226821a4dd818c01237611e89a94327f0ce197cf346b77"
+      "commit": "0f34f50bb6353d0f880ab84d94e88ef4691e6536",
+      "computedHash": "e95185f61d9f47e753f407c680255d506b72a2eabff09a3d3f7e542812eaf50d"
     },
     "ce-handoff": {
       "source": "EveryInc/compound-engineering-plugin",
       "sourceType": "github",
       "skillPath": "skills/ce-handoff/SKILL.md",
-      "commit": "ae7c28d916447db080e7ad173e8a5778ac4eb39a",
-      "computedHash": "b61562017f050b1f07cef8c742299e77806a69fc397208a0ec4628e1e4bfd02c"
+      "commit": "0f34f50bb6353d0f880ab84d94e88ef4691e6536",
+      "computedHash": "d8c3b58b2cda8b41423af6f74eef2d785435f12ffe683876c1e34bb53ee9b9cc"
     },
     "ce-optimize": {
       "source": "EveryInc/compound-engineering-plugin",
       "sourceType": "github",
       "skillPath": "skills/ce-optimize/SKILL.md",
-      "commit": "ae7c28d916447db080e7ad173e8a5778ac4eb39a",
-      "computedHash": "7008dc64fb722d84cd87b8fcd4822c316c0f6d55e3dda8e0b01bde53a9513e19"
+      "commit": "968d5ad445a5f8d4844f3174a0834606cf334373",
+      "computedHash": "c2d81f8efa7f78358c9e78e187fde9662499abf9efc6575b76d0b4e445bac90b"
     },
     "ce-plan": {
       "source": "EveryInc/compound-engineering-plugin",
       "sourceType": "github",
       "skillPath": "skills/ce-plan/SKILL.md",
-      "commit": "b2fe66d39290a23108a24b97ade6bfbfd746fce7",
-      "computedHash": "4e2b5a87e766ff9437558850fbf09acdac1951da589340e21054a52de0887afe"
+      "commit": "968d5ad445a5f8d4844f3174a0834606cf334373",
+      "computedHash": "056cb48f96106ec7857bd6387d3c2983de40519aa515a0bff07ae13ef9da6f30"
     },
     "ce-proof": {
       "source": "EveryInc/compound-engineering-plugin",
@@ -2548,8 +2551,8 @@
       "source": "EveryInc/compound-engineering-plugin",
       "sourceType": "github",
       "skillPath": "skills/ce-work/SKILL.md",
-      "commit": "b2fe66d39290a23108a24b97ade6bfbfd746fce7",
-      "computedHash": "256f0d2b849df996d2babe3ed81279e56cb97da64c2f6dee3cdfedd770d910c3"
+      "commit": "968d5ad445a5f8d4844f3174a0834606cf334373",
+      "computedHash": "97bd2dc256ad099fd11044451b8e14f4e2d4e733ec4c3497ba57314f1bae870b"
     },
     "google-workspace__nousresearch-hermes-agent__skills-productivity-9f0ccdeabe38": {
       "source": "NousResearch/hermes-agent",
@@ -2676,6 +2679,27 @@
       "skillPath": "skills/coderabbit-review/SKILL.md",
       "commit": "218590c03ecb1eee32e457870d90234656d591e4",
       "computedHash": "1b24b550cd1f482280c402515db5041b27be555c339e7dd5faf5a9fb01e5b03f"
+    },
+    "ffmpeg-skill": {
+      "source": "kajisho5/ffmpeg-skill",
+      "sourceType": "github",
+      "skillPath": "skills/ffmpeg-skill/SKILL.md",
+      "commit": "738ed63beeaa54e8769c7e771afd0d796ee2ab27",
+      "computedHash": "f63f950327dd747f4bc709f559a436bb3ae5a6150e7b419829d3a78d6c9a8a1f"
+    },
+    "stitch-site-md": {
+      "source": "google-labs-code/stitch-skills",
+      "sourceType": "github",
+      "skillPath": "plugins/stitch-utilities/skills/site-md/SKILL.md",
+      "commit": "10b1e077b1f59054af29a3bce87988741f4784e3",
+      "computedHash": "a182f937adb2ac4dc7c6a67c026b7ce8f7871893ab915000ed85548484133578"
+    },
+    "astryx": {
+      "source": "meta/astryx",
+      "sourceType": "github",
+      "skillPath": "plugins/astryx/skills/astryx/SKILL.md",
+      "commit": "238285f0ce62533c3f270e30ca321181bd2c00c1",
+      "computedHash": "c7dad254e67b83e0f2e39638da8115253f0fde7230c6a386861172021855fca6"
     }
   }
 }

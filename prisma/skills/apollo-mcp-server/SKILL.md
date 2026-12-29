@@ -11,11 +11,11 @@ description: >
   (8) building MCP Apps for interactive UI experiences,
   (9) deploying Apollo MCP Server to production.
 license: MIT
-compatibility: Works with Claude Code, Claude Desktop, Cursor.
+compatibility: Works with Claude Code, Claude Desktop, Grok Build (Cursor).
 metadata:
   origin: Apollo
   author: apollographql
-  version: "1.5.0"
+  version: "1.5.1"
 allowed-tools: Bash(rover:*) Bash(npx:*) Read Write Edit Glob Grep
 ---
 

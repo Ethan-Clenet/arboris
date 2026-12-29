@@ -8,7 +8,7 @@ metadata:
   type: framework
   library: '@tanstack/octane-table'
   framework: octane
-  library_version: '9.3.1'
+  library_version: '9.3.8'
 requires:
   - '@tanstack/table-core#table-state'
 sources:

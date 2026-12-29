@@ -11,7 +11,7 @@ description: >-
   session or starts a background `cypress open --headless` one (Cypress 16.4+).
 metadata:
   origin: Cypress
-  version: 1.2.0
+  version: 1.2.1
 ---
 
 # Driving Cypress with `cypress tap`
@@ -74,6 +74,9 @@ project pins Cypress.
   contains `tap`. Do not use `tap --help` to probe an unknown older build; prereleases below the
   version floor may attempt session discovery instead of printing help.
 - The session must use Electron, Chrome, Chromium, or Edge. Firefox and WebKit are unsupported.
+  Specs that use `cy.puppeteer()` for anything Electron lacks (opening tabs or contexts,
+  screenshotting other tabs, popup `window.opener`) need Chrome, Chromium, Edge, or Chrome for
+  Testing; see session-launch-and-cleanup.md.
 - A `cypress open` session and any configured `baseUrl` dev server must be running. Choose or
   start the session as described in "Launch headless and clean up" above; stop any dev server
   you started.

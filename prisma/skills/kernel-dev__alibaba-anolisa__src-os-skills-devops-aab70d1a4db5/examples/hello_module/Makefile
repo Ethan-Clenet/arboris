@@ -1,13 +1,9 @@
 obj-m += hello_module.o
 
 KERNEL_DIR := /lib/modules/$(shell uname -r)/build
-PWD := $(shell pwd)
+MODULE_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 MODULE_NAME := hello_module
-
-# Check if kernel build directory exists
-ifeq ($(wildcard $(KERNEL_DIR)),)
-$(error Kernel build directory not found: $(KERNEL_DIR). Please run: sudo yum install kernel-devel-$(shell uname -r))
-endif
+MODULE_KO := $(MODULE_DIR)/$(MODULE_NAME).ko
 
 all: check-deps modules
 
@@ -15,46 +11,82 @@ check-deps:
 	@if [ ! -d "$(KERNEL_DIR)" ]; then \
 		echo "Error: Kernel build directory not found: $(KERNEL_DIR)"; \
 		echo "Please run: sudo yum install kernel-devel-$(shell uname -r)"; \
+		echo "On Debian/Ubuntu: sudo apt-get install linux-headers-$(shell uname -r)"; \
+		exit 1; \
+	fi
+	@if [ ! -r "$(KERNEL_DIR)" ] || [ ! -x "$(KERNEL_DIR)" ]; then \
+		echo "Error: Kernel build directory is not accessible: $(KERNEL_DIR)"; \
+		exit 1; \
+	fi
+	@if [ ! -f "$(KERNEL_DIR)/Makefile" ] || [ ! -r "$(KERNEL_DIR)/Makefile" ]; then \
+		echo "Error: Kernel build Makefile not found or not readable: $(KERNEL_DIR)/Makefile"; \
 		exit 1; \
 	fi
 	@echo "✓ Kernel build directory: $(KERNEL_DIR)"
 
 modules:
-	make -C $(KERNEL_DIR) M=$(PWD) modules
+	$(MAKE) -C "$(KERNEL_DIR)" M="$(MODULE_DIR)" modules
 
 clean:
-	make -C $(KERNEL_DIR) M=$(PWD) clean
+	@if [ ! -d "$(KERNEL_DIR)" ]; then \
+		echo "Kernel build directory not found: $(KERNEL_DIR); skipping clean"; \
+	elif [ ! -r "$(KERNEL_DIR)" ] || [ ! -x "$(KERNEL_DIR)" ]; then \
+		echo "Kernel build directory is not accessible: $(KERNEL_DIR); skipping clean"; \
+	elif [ ! -f "$(KERNEL_DIR)/Makefile" ] || [ ! -r "$(KERNEL_DIR)/Makefile" ]; then \
+		echo "Kernel build Makefile not found or not readable: $(KERNEL_DIR)/Makefile; skipping clean"; \
+	else \
+		$(MAKE) -C "$(KERNEL_DIR)" M="$(MODULE_DIR)" clean; \
+	fi
 
 rebuild: clean all
 
+# Finish cleaning before either build prerequisite when rebuilding.
+ifneq ($(filter clean rebuild,$(MAKECMDGOALS)),)
+check-deps modules: | clean
+endif
+
 install:
-	sudo insmod $(MODULE_NAME).ko
+	sudo insmod "$(MODULE_KO)"
 
 unload:
 	sudo rmmod $(MODULE_NAME) || true
 
 reload: unload install
 
-status:
+# Finish unloading before installing when reloading under -j.
+ifneq ($(filter reload,$(MAKECMDGOALS)),)
+install: unload
+endif
+
+status status-after-unload:
 	@echo "=== Module Status ==="
-	@if lsmod | grep -q $(MODULE_NAME); then \
+	@lsmod_out=$$(lsmod) || { echo "Error: Failed to query loaded modules (lsmod exited $$?)" >&2; exit 1; }; \
+	if matched=$$(printf '%s\n' "$$lsmod_out" | grep -- "^$(MODULE_NAME)[[:space:]]"); then \
 		echo "Module is loaded"; \
-		lsmod | grep $(MODULE_NAME); \
+		printf '%s\n' "$$matched"; \
 	else \
 		echo "Module is not loaded"; \
 	fi
 	@echo ""
 	@echo "=== Recent dmesg logs ==="
-	@dmesg | tail -10 | grep -i $(MODULE_NAME) || echo "No recent logs found"
+	@dmesg | awk -v mod="$(MODULE_NAME)" 'BEGIN{m=tolower(mod)} {l=tolower($$0); if (l ~ ("(^|[^a-z0-9_-])" m "([^a-z0-9_-]|$$)")) print}' | tail -n 10 | grep . || echo "No recent logs found"
 
 info:
 	@echo "=== Module Information ==="
-	modinfo $(MODULE_NAME).ko 2>/dev/null || echo "Module not compiled yet"
+	modinfo "$(MODULE_KO)" 2>/dev/null || echo "Module not compiled yet"
 
 log:
 	@echo "=== Kernel Logs ==="
-	@dmesg | tail -20 | grep -i $(MODULE_NAME) || echo "No logs found"
+	@dmesg | awk -v mod="$(MODULE_NAME)" 'BEGIN{m=tolower(mod)} {l=tolower($$0); if (l ~ ("(^|[^a-z0-9_-])" m "([^a-z0-9_-]|$$)")) print}' | tail -n 20 | grep . || echo "No logs found"
 
-test: all install status unload status
+test: all install status unload status-after-unload
 
-.PHONY: all check-deps modules clean rebuild install unload reload status info log test
+# Order this workflow under -j without changing standalone targets.
+ifneq ($(filter test,$(MAKECMDGOALS)),)
+install: all
+status: install
+unload: status
+status-after-unload: unload
+endif
+
+.PHONY: all check-deps modules clean rebuild install unload reload status status-after-unload info log test
