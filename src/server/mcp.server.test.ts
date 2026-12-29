@@ -55,8 +55,19 @@ beforeEach(() => {
           briefFr: 'ts',
           briefEn: 'ts',
         },
+        {
+          id: 'next',
+          label: 'Next.js',
+          icon: 'code',
+          color: '#000000',
+          briefFr: 'next',
+          briefEn: 'next',
+        },
       ],
-      skills: [skillSeed({ id: 'gateguard' })],
+      skills: [
+        skillSeed({ id: 'gateguard' }),
+        skillSeed({ id: 'next-app-router', stacks: ['next', 'react'], tech: ['next'] }),
+      ],
       commands: [],
       collections: [
         {
@@ -124,7 +135,7 @@ describe('handleMcpRequest', () => {
     expect(res.headers.get('Access-Control-Allow-Methods')).toMatch(/POST/)
   })
 
-  it('initialize puis tools/list expose les 5 outils', async () => {
+  it('initialize puis tools/list expose les 5 outils et leurs inputSchema', async () => {
     const init = await mcpRpc('initialize', {
       protocolVersion: '2025-03-26',
       capabilities: {},
@@ -133,14 +144,58 @@ describe('handleMcpRequest', () => {
     expect(init.status).toBe(200)
 
     const listed = await rpcResult('tools/list')
-    const names = listed?.tools?.map((tool) => tool.name).sort()
-    expect(names).toEqual([
+    type ToolSchema = {
+      name: string
+      inputSchema?: {
+        type?: string
+        properties?: Record<string, { type?: string | string[]; items?: { type?: string } }>
+        required?: string[]
+      }
+    }
+    const tools = listed?.tools as ToolSchema[] | undefined
+    const byName = Object.fromEntries((tools ?? []).map((tool) => [tool.name, tool]))
+    expect(Object.keys(byName).sort()).toEqual([
       'get_collection',
       'get_skill',
       'list_collections',
       'recommend_skills',
       'search_skills',
     ])
+
+    expect(byName.search_skills.inputSchema?.type).toBe('object')
+    expect(byName.search_skills.inputSchema?.properties).toEqual(
+      expect.objectContaining({
+        query: expect.objectContaining({ type: 'string' }),
+        collection: expect.objectContaining({ type: 'string' }),
+        tags: expect.objectContaining({ type: 'array' }),
+        limit: expect.objectContaining({ type: 'integer' }),
+      }),
+    )
+    expect(byName.search_skills.inputSchema?.required ?? []).toEqual([])
+
+    expect(byName.recommend_skills.inputSchema?.properties).toEqual(
+      expect.objectContaining({
+        stack: expect.objectContaining({ type: 'string' }),
+        packageJson: expect.objectContaining({ type: 'string' }),
+        limit: expect.objectContaining({ type: 'integer' }),
+        includeEssentials: expect.objectContaining({ type: 'boolean' }),
+        includeCommands: expect.objectContaining({ type: 'boolean' }),
+      }),
+    )
+    expect(byName.recommend_skills.inputSchema?.required ?? []).toEqual([])
+
+    expect(byName.get_skill.inputSchema?.properties).toEqual(
+      expect.objectContaining({ id: expect.objectContaining({ type: 'string' }) }),
+    )
+    expect(byName.get_skill.inputSchema?.required).toEqual(['id'])
+
+    expect(byName.get_collection.inputSchema?.properties).toEqual(
+      expect.objectContaining({ id: expect.objectContaining({ type: 'string' }) }),
+    )
+    expect(byName.get_collection.inputSchema?.required).toEqual(['id'])
+
+    expect(byName.list_collections.inputSchema?.type).toBe('object')
+    expect(Object.keys(byName.list_collections.inputSchema?.properties ?? {})).toEqual([])
   })
 
   it('search_skills / recommend_skills / get_skill / list_collections / get_collection', async () => {
@@ -157,6 +212,23 @@ describe('handleMcpRequest', () => {
     })
     const recPayload = JSON.parse(rec?.content?.[0]?.text ?? '{}') as { stacks: string[] }
     expect(recPayload.stacks).toContain('ts')
+
+    const recNext = await rpcResult('tools/call', {
+      name: 'recommend_skills',
+      arguments: {
+        packageJson: JSON.stringify({
+          name: 'app',
+          dependencies: { next: '16.4.6', react: '19.0.0', 'react-dom': '19.0.0' },
+          devDependencies: { typescript: '5.6.0' },
+        }),
+      },
+    })
+    const recNextPayload = JSON.parse(recNext?.content?.[0]?.text ?? '{}') as {
+      stacks: string[]
+      skills: Array<{ id: string }>
+    }
+    expect(recNextPayload.stacks).toEqual(expect.arrayContaining(['next', 'ts']))
+    expect(recNextPayload.skills.map((skill) => skill.id)).toContain('next-app-router')
 
     const skill = await rpcResult('tools/call', {
       name: 'get_skill',
